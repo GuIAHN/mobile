@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/domain/entities/brand.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/domain/entities/car_model.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/presentation/providers/vehicle_providers.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/presentation/widgets/vehicle_selection_modal.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/brand.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/car_model.dart';
+import 'package:guiautomotriz_mobile/shared/vehicles/presentation/providers/vehicle_providers.dart';
+import 'package:guiautomotriz_mobile/shared/vehicles/presentation/widgets/vehicle_selection_modal.dart';
 
 void main() {
   const brand = Brand(

@@ -3,14 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:guiautomotriz_mobile/core/domain/enums/account_status.dart';
 import 'package:guiautomotriz_mobile/core/services/socket_service.dart';
 import 'package:guiautomotriz_mobile/core/storage/secure_storage.dart';
-import 'package:guiautomotriz_mobile/features/auth/domain/entities/user.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/user.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/repositories/auth_repository.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/login_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/register_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/update_profile_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/upload_avatar_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/providers/auth_notifier.dart';
-import 'package:guiautomotriz_mobile/features/auth/presentation/providers/auth_state.dart';
+import 'package:guiautomotriz_mobile/core/session/auth_state.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockAuthRepository extends Mock implements AuthRepository {}

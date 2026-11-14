@@ -1,3 +1,4 @@
+import '../../../../../core/di/session_dependencies.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,10 +8,10 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../../core/domain/enums/user_role.dart';
 import '../../../../../core/services/location_service.dart';
 import '../../../../../core/theme/app_colors.dart';
+import '../../../../../core/theme/app_typography.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../shared/widgets/skeleton_loader.dart';
-import '../../../../auth/presentation/providers/auth_provider.dart';
-import '../../../../auth/presentation/providers/auth_state.dart';
+import '../../../../../core/session/auth_state.dart';
 
 String _headerDisplayName(String rawName, UserRole role) {
   final name = rawName.trim();
@@ -73,7 +74,7 @@ class _HomeHeaderExpandedState extends ConsumerState<HomeHeaderExpanded> {
   Future<void> _checkInitialLocationPermission() async {
     ref.read(isLocationCheckCompleteProvider.notifier).state = false;
     try {
-      final role = ref.read(authProvider).user?.role;
+      final role = ref.read(sessionStateProvider).user?.role;
       if (role?.usesSavedLocationForSearch ?? false) {
         _clearTemporaryLocation();
         return;
@@ -122,7 +123,7 @@ class _HomeHeaderExpandedState extends ConsumerState<HomeHeaderExpanded> {
   }
 
   Future<void> _handleLocationToggle(BuildContext context) async {
-    final role = ref.read(authProvider).user?.role;
+    final role = ref.read(sessionStateProvider).user?.role;
     if (role?.usesSavedLocationForSearch ?? false) return;
 
     final service = ref.read(locationServiceProvider);
@@ -243,9 +244,14 @@ class _HomeHeaderExpandedState extends ConsumerState<HomeHeaderExpanded> {
   Widget build(BuildContext context) {
     final isLocationShared = ref.watch(isLocationSharedProvider);
     final locationAsync = ref.watch(userLocationProvider);
-    final authState = ref.watch(authProvider);
+    final authState = ref.watch(sessionStateProvider);
     final user = authState.user;
     final usesSavedLocation = user?.role.usesSavedLocationForSearch ?? false;
+    final profileLabel = switch (user?.role) {
+      UserRole.store => 'Tienda',
+      UserRole.workshop => 'Taller',
+      _ => null,
+    };
     if (usesSavedLocation &&
         (isLocationShared || locationAsync.valueOrNull != null)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -342,8 +348,8 @@ class _HomeHeaderExpandedState extends ConsumerState<HomeHeaderExpanded> {
                 children: [
                   // ── Fila superior: ubicación móvil + notificaciones ─────────
                   Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: profileLabel == null ? AppSpacing.lg : 24),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -417,6 +423,36 @@ class _HomeHeaderExpandedState extends ConsumerState<HomeHeaderExpanded> {
                               ),
                             ),
                           )
+                        else if (profileLabel != null)
+                          Expanded(
+                              child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Semantics(
+                                label: 'Perfil activo: $profileLabel',
+                                excludeSemantics: true,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 7),
+                                  decoration: BoxDecoration(
+                                      color: AppColors.profileBadge,
+                                      borderRadius: BorderRadius.circular(32)),
+                                  child: Text.rich(
+                                      TextSpan(children: [
+                                        TextSpan(
+                                            text: 'Perfil · ',
+                                            style: AppTypography.meta.copyWith(
+                                                color:
+                                                    AppColors.textOnPrimary)),
+                                        TextSpan(
+                                            text: profileLabel,
+                                            style: AppTypography.label.copyWith(
+                                                color:
+                                                    AppColors.textOnPrimary)),
+                                      ]),
+                                      key: const Key(
+                                          'home-active-profile-label')),
+                                )),
+                          ))
                         else
                           const Spacer(),
                         if (widget.onNotificationsTap != null) ...[

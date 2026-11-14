@@ -1,3 +1,4 @@
+import '../../../../core/domain/enums/review_target_profile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,7 +7,7 @@ import '../../../../core/domain/enums/service_type.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../domain/entities/provider_detail.dart';
 import '../providers/home_providers.dart';
-import '../widgets/provider_detail_widgets.dart';
+import '../../../../shared/widgets/provider_detail_widgets.dart';
 import '../widgets/service_provider_detail_view.dart';
 import '../widgets/provider_detail_skeleton.dart';
 import '../../../../shared/provider_feedback/provider_feedback_scope.dart';
@@ -49,6 +50,7 @@ class StoreDetailPage extends ConsumerWidget {
               ? null
               : ProviderFeedbackTarget(
                   userId: detail.userId!,
+                  targetProfile: ReviewTargetProfile.store,
                   profileId: detail.id,
                   name: detail.nombre,
                 );

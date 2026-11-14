@@ -13,34 +13,34 @@ import 'package:guiautomotriz_mobile/core/services/location_service.dart';
 import 'package:guiautomotriz_mobile/core/storage/secure_storage.dart';
 import 'package:guiautomotriz_mobile/features/ads/presentation/providers/ads_provider.dart';
 import 'package:guiautomotriz_mobile/features/ads/domain/entities/ad.dart';
-import 'package:guiautomotriz_mobile/features/auth/domain/entities/user.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/user.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/repositories/auth_repository.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/login_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/register_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/update_profile_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/upload_avatar_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/providers/auth_provider.dart';
-import 'package:guiautomotriz_mobile/features/auth/presentation/providers/auth_state.dart';
+import 'package:guiautomotriz_mobile/core/session/auth_state.dart';
 import 'package:guiautomotriz_mobile/features/chat/domain/entities/chat_thread.dart';
 import 'package:guiautomotriz_mobile/features/chat/domain/entities/chat_threads_result.dart';
 import 'package:guiautomotriz_mobile/features/chat/presentation/providers/chat_providers.dart';
 import 'package:guiautomotriz_mobile/features/home/domain/entities/home_item.dart';
-import 'package:guiautomotriz_mobile/features/home/domain/entities/promo.dart';
-import 'package:guiautomotriz_mobile/features/home/presentation/pages/home_page.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/promo.dart';
+import 'package:guiautomotriz_mobile/core/composition/app_home_shell.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/providers/home_providers.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/widgets/promo_carousel.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/widgets/sections/top_providers_section.dart';
 import 'package:guiautomotriz_mobile/shared/layout/bottom_navigation_insets.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/widgets/header/home_header_expanded.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/widgets/spare_part_wizard/spare_part_wizard_page.dart';
-import 'package:guiautomotriz_mobile/features/home/presentation/widgets/store_dashboard/store_dashboard_view.dart';
-import 'package:guiautomotriz_mobile/features/home/presentation/widgets/provider_dashboard/provider_dashboard_view.dart';
+import 'package:guiautomotriz_mobile/features/reports/presentation/widgets/store_dashboard/store_dashboard_view.dart';
+import 'package:guiautomotriz_mobile/features/reports/presentation/widgets/provider_dashboard/provider_dashboard_view.dart';
 import 'package:guiautomotriz_mobile/features/reports/domain/entities/store_dashboard.dart';
 import 'package:guiautomotriz_mobile/features/reports/presentation/providers/reports_provider.dart';
 import 'package:guiautomotriz_mobile/features/notifications/presentation/providers/notifications_providers.dart';
 import 'package:guiautomotriz_mobile/features/reviews/presentation/providers/reviews_providers.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/domain/entities/user_car.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/presentation/providers/vehicle_providers.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/user_car.dart';
+import 'package:guiautomotriz_mobile/shared/vehicles/presentation/providers/vehicle_providers.dart';
 import 'package:guiautomotriz_mobile/shared/widgets/skeleton_loader.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -531,8 +531,7 @@ void main() {
     );
   });
 
-  testWidgets('spare-part action shows the recruitment announcement',
-      (tester) async {
+  testWidgets('spare-part action opens the request directly', (tester) async {
     final container = containerFor(
       workshops: const AsyncValue.data([]),
       mechanics: const AsyncValue.data([]),
@@ -549,16 +548,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Próximamente'), findsOneWidget);
-    expect(find.textContaining('captación de tiendas de repuestos'),
-        findsOneWidget);
-    expect(find.textContaining('26 de octubre'), findsOneWidget);
-    expect(find.byType(SparePartWizardPage), findsNothing);
-
-    await tester.tap(find.text('ENTENDIDO'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Próximamente'), findsNothing);
+    expect(find.byType(SparePartWizardPage), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
     expect(container.read(searchVehicleProvider), isNull);
   });
 

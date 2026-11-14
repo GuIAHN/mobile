@@ -1,30 +1,31 @@
-import 'dart:io';
+import '../../../../../shared/review_gate/pending_reviews_provider.dart';
+import '../../../../../shared/refresh/app_data_refresh.dart';
+import '../../../../../core/di/session_dependencies.dart';
+import '../../../../../core/error/failures.dart';
+import '../../../../../shared/photos/presentation/photo_upload_providers.dart';
+import '../../../../../shared/photos/request_photos_controller.dart';
+import '../../../../../shared/photos/request_photos_editor.dart';
+import '../../../../../shared/widgets/request_quantity_field.dart';
 import 'dart:async';
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:image_picker/image_picker.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_icons.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_typography.dart';
 import '../../../../../core/router/route_names.dart';
 import '../../../../../core/domain/enums/part_type.dart';
-import '../../../../../shared/widgets/image_source_selector_sheet.dart';
 import '../../../../../shared/widgets/error_view.dart';
 import '../../../../../shared/widgets/skeleton_loader.dart';
 import '../../../../../shared/utils/subcategory_presentation.dart';
 import '../../../../../core/services/location_service.dart';
-import '../../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../../core/domain/entities/user_car.dart';
-import '../../../../vehicles/presentation/providers/vehicle_providers.dart';
-import '../../../../vehicles/presentation/widgets/vehicle_selection_modal.dart';
-import '../../../../vehicles/presentation/widgets/_atoms/vehicle_type_illustration.dart';
-import '../../../../catalog/domain/entities/category.dart';
-import '../../../../chat/presentation/providers/chat_providers.dart';
-import '../../../../reviews/presentation/providers/reviews_providers.dart';
+import '../../../../../shared/vehicles/presentation/providers/vehicle_providers.dart';
+import '../../../../../shared/vehicles/presentation/widgets/vehicle_selection_modal.dart';
+import '../../../../../shared/widgets/vehicle_type_illustration.dart';
+import '../../../../../shared/catalog/domain/entities/category.dart';
 import '../../providers/home_providers.dart';
 import '../form_parts/form_part_type_selector.dart';
 import 'category_subcategory_selector_sheet.dart';
@@ -240,7 +241,8 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
   PartType? _selectedPartType;
 
   final _detailsController = TextEditingController();
-  String? _selectedImagePath;
+  final _quantityController = TextEditingController(text: '1');
+  late final RequestPhotosController _photos;
   RequestLocationSelection? _requestLocation;
   bool _isLocatingRequest = false;
   bool _requestedCurrentLocation = false;
@@ -251,15 +253,27 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
   void initState() {
     super.initState();
     _pageController = PageController();
+    _photos = RequestPhotosController(ref.read(requestPhotoUploadProvider));
+    _photos.addListener(_onPhotosChanged);
+    _quantityController.addListener(() {
+      if (mounted) setState(() => _isDirty = true);
+    });
     _selectedVehicle = widget.initialVehicle;
     _temporaryModelId = widget.initialModelId;
   }
 
   @override
   void dispose() {
+    _photos.removeListener(_onPhotosChanged);
+    _photos.dispose();
     _pageController.dispose();
     _detailsController.dispose();
+    _quantityController.dispose();
     super.dispose();
+  }
+
+  void _onPhotosChanged() {
+    if (mounted) setState(() => _isDirty = true);
   }
 
   Future<void> _goToStep(int nextStep) async {
@@ -320,7 +334,7 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
   }
 
   Future<void> _loadCurrentRequestLocation() async {
-    final user = ref.read(authProvider).user;
+    final user = ref.read(sessionStateProvider).user;
     final usesSavedLocation = user?.role.usesSavedLocationForSearch ?? false;
     if (usesSavedLocation ||
         _requestedCurrentLocation ||
@@ -451,7 +465,7 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
   RequestLocationSeed _resolveEffectiveRequestLocation() {
     final isShared = ref.read(isLocationSharedProvider);
     final current = ref.read(userLocationProvider).valueOrNull;
-    final user = ref.read(authProvider).user;
+    final user = ref.read(sessionStateProvider).user;
     final canUseTemporaryLocation =
         !(user?.role.usesSavedLocationForSearch ?? false);
     return resolveRequestLocationSeed(
@@ -493,6 +507,8 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
         subcat == null ||
         partType == null ||
         details.isEmpty ||
+        !_photos.ready ||
+        RequestQuantityField.value(_quantityController.text) == null ||
         requestLocation == null) {
       return;
     }
@@ -521,7 +537,7 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
           });
           return null;
         }, (car) {
-          ref.read(authProvider.notifier).addUserCar(car);
+          ref.read(accountActionsProvider).addUserCar(car);
           return car;
         });
         if (registeredCar == null) return;
@@ -537,7 +553,8 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
             subcategoryId: subcat.id,
             details: details,
             partType: partType,
-            fotoUrl: _selectedImagePath,
+            photoUrls: _photos.urls,
+            quantity: RequestQuantityField.value(_quantityController.text)!,
             lat: requestLocation.latitude,
             lon: requestLocation.longitude,
           );
@@ -547,6 +564,9 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
       if (state.status == SearchRequestStatus.success) {
         _showSuccessDialog();
       } else {
+        if (state.failure is RequestPhotosUnavailableFailure) {
+          _photos.requireReupload();
+        }
         setState(() {
           _submitError = state.errorMessage ??
               'No pudimos enviar la solicitud. Intenta nuevamente.';
@@ -657,7 +677,9 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
                         ref
                             .read(searchRequestNotifierProvider.notifier)
                             .reset();
-                        ref.invalidate(consumerRequestsProvider);
+                        ref
+                            .read(appDataRefreshProvider.notifier)
+                            .refresh({AppDataArea.requests});
                         widget.onSubmitted?.call();
                       },
                       style: ElevatedButton.styleFrom(
@@ -698,7 +720,9 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
         return _selectedSubcategory != null && _selectedPartType != null;
       default:
         return _resolveEffectiveRequestLocation().selection != null &&
-            _detailsController.text.trim().isNotEmpty;
+            _detailsController.text.trim().isNotEmpty &&
+            _photos.ready &&
+            RequestQuantityField.value(_quantityController.text) != null;
     }
   }
 
@@ -714,7 +738,7 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(authProvider);
+    ref.watch(sessionStateProvider);
     ref.watch(isLocationSharedProvider);
     ref.watch(userLocationProvider);
 
@@ -732,15 +756,17 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
               _WizardHeader(step: _currentStep, onBack: _prevStep),
               const Divider(height: 1, color: AppColors.border),
               Expanded(
-                child: PageView(
-                  controller: _pageController,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: [
-                    _buildStep(1),
-                    _buildStep(2),
-                    _buildStep(3),
-                  ],
-                ),
+                child: AbsorbPointer(
+                    absorbing: _isSubmitting,
+                    child: PageView(
+                      controller: _pageController,
+                      physics: const NeverScrollableScrollPhysics(),
+                      children: [
+                        _buildStep(1),
+                        _buildStep(2),
+                        _buildStep(3),
+                      ],
+                    )),
               ),
               ValueListenableBuilder<TextEditingValue>(
                 valueListenable: _detailsController,
@@ -807,19 +833,14 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
           selectedSubcategory: _selectedSubcategory,
           selectedPartType: _selectedPartType,
           detailsController: _detailsController,
-          selectedImagePath: _selectedImagePath,
+          quantityController: _quantityController,
+          photosController: _photos,
           requestLocation: effectiveLocation,
           isLocatingLocation: _isLocatingRequest,
           locationError: _requestLocationError,
           onLocationTap: _openRequestLocationPicker,
           onEditVehicle: () => _goToStep(1),
           onEditPart: () => _goToStep(2),
-          onImagePicked: (path) {
-            setState(() {
-              _selectedImagePath = path;
-              _isDirty = true;
-            });
-          },
         );
       default:
         return const SizedBox();

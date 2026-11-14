@@ -119,8 +119,7 @@ void main() {
 
     tearDown(() => service.dispose());
 
-    test('preserves the API hostname for the root socket namespace',
-        () async {
+    test('preserves the API hostname for the root socket namespace', () async {
       await service.connect();
       final socketEndpoint = Uri.parse(socketUri!);
       final apiEndpoint = Uri.parse(AppConfig.apiBaseUrl);

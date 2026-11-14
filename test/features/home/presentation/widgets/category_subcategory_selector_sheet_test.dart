@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guiautomotriz_mobile/core/theme/app_icons.dart';
-import 'package:guiautomotriz_mobile/features/catalog/domain/entities/category.dart';
-import 'package:guiautomotriz_mobile/features/catalog/domain/entities/category_node.dart';
-import 'package:guiautomotriz_mobile/features/catalog/presentation/providers/catalog_providers.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/domain/entities/category.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/domain/entities/category_node.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/presentation/providers/catalog_providers.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/widgets/spare_part_wizard/category_subcategory_selector_sheet.dart';
 
 void main() {

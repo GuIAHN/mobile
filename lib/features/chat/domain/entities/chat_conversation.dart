@@ -1,4 +1,6 @@
+import '../../../../core/utils/quote_amounts.dart';
 import 'package:equatable/equatable.dart';
+import '../../../../core/domain/enums/offer_status.dart';
 
 class ChatConversation extends Equatable {
   final String id;
@@ -34,10 +36,15 @@ class ChatConversation extends Equatable {
   final bool hasQuote;
   final bool isInquiry;
   final double? price;
+  final int quantity;
+  final double? unitPrice;
+  final bool quantityAssumed;
   final double? deliveryCost;
   final double? totalCost;
   final String? spareBrand;
   final String? sparePhotoUrl;
+  final List<String> sparePhotoUrls;
+  final bool requestChangedSinceQuote;
 
   // Store trust & contact signals (offer card, estilo marketplace)
   final String? storeLogoUrl;
@@ -90,10 +97,15 @@ class ChatConversation extends Equatable {
     this.hasQuote = false,
     this.isInquiry = false,
     this.price,
+    this.quantity = 1,
+    this.unitPrice,
+    this.quantityAssumed = false,
     this.deliveryCost,
     this.totalCost,
     this.spareBrand,
     this.sparePhotoUrl,
+    this.sparePhotoUrls = const [],
+    this.requestChangedSinceQuote = false,
     this.storeLogoUrl,
     this.storeUserId,
     this.storeId,
@@ -121,15 +133,33 @@ class ChatConversation extends Equatable {
     this.offerMessage,
   });
 
+  List<String> get offerPhotos => sparePhotoUrls.isNotEmpty
+      ? sparePhotoUrls
+      : [
+          if (sparePhotoUrl != null && sparePhotoUrl!.isNotEmpty) sparePhotoUrl!
+        ];
+
   String get formattedPrice {
     if (!hasQuote || price == null) return 'Sin cotizar';
-    return '\$${price!.toStringAsFixed(0)}';
+    return '\$${price!.toStringAsFixed(price! % 1 == 0 ? 0 : 2)}';
+  }
+
+  /// The same amount is displayed, confirmed and sent as expectedTotal.
+  double? get purchaseTotal {
+    if (totalCost == null &&
+        (price == null ||
+            !price!.isFinite ||
+            (deliveryCost != null && !deliveryCost!.isFinite))) {
+      return null;
+    }
+    final total = totalCost ?? QuoteAmounts.total(price, deliveryCost);
+    return total != null && total.isFinite && total >= 0 ? total : null;
   }
 
   String get formattedTotalCost {
-    final total = totalCost;
+    final total = purchaseTotal;
     if (total == null) return formattedPrice;
-    return '\$${total.toStringAsFixed(0)}';
+    return '\$${total.toStringAsFixed(total % 1 == 0 ? 0 : 2)}';
   }
 
   /// Distancia legible para chips ("1.2 km"). Null si no hay dato válido.
@@ -148,9 +178,7 @@ class ChatConversation extends Equatable {
   /// compra. CANCELLED conserva la identidad porque ese estado ocurre después
   /// de BOUGHT y volver a ocultarla rompería el historial de la conversación.
   bool get revealsStoreIdentity =>
-      offerStatus == 'BOUGHT' ||
-      offerStatus == 'DELIVERED' ||
-      offerStatus == 'CANCELLED';
+      OfferStatusX.fromApi(offerStatus).revealsIdentity;
 
   /// Una conversación deja de ser accionable en la bandeja cuando la compra
   /// ya fue entregada y el consumidor completó su reseña.
@@ -185,10 +213,15 @@ class ChatConversation extends Equatable {
       hasQuote: hasQuote,
       isInquiry: isInquiry,
       price: price,
+      quantity: quantity,
+      unitPrice: unitPrice,
+      quantityAssumed: quantityAssumed,
       deliveryCost: deliveryCost,
       totalCost: totalCost,
       spareBrand: spareBrand,
       sparePhotoUrl: sparePhotoUrl,
+      sparePhotoUrls: sparePhotoUrls,
+      requestChangedSinceQuote: requestChangedSinceQuote,
       storeLogoUrl: storeLogoUrl,
       storeUserId: storeUserId,
       storeId: storeId,
@@ -240,10 +273,15 @@ class ChatConversation extends Equatable {
         hasQuote,
         isInquiry,
         price,
+        quantity,
+        unitPrice,
+        quantityAssumed,
         deliveryCost,
         totalCost,
         spareBrand,
         sparePhotoUrl,
+        sparePhotoUrls,
+        requestChangedSinceQuote,
         storeLogoUrl,
         storeUserId,
         storeId,

@@ -8,18 +8,24 @@ class QuoteOfferUseCase {
 
   Future<Either<Failure, void>> call({
     required String offerId,
-    required double price,
+    double? price,
+    double? unitPrice,
     required bool updateDeliveryCost,
     double? deliveryCost,
     String? brand,
     String? photoPath,
+    List<String>? sparePhotoUrls,
+    String? message,
   }) =>
       repository.quoteOffer(
         offerId: offerId,
         price: price,
+        unitPrice: unitPrice,
         updateDeliveryCost: updateDeliveryCost,
         deliveryCost: deliveryCost,
         brand: brand,
         photoPath: photoPath,
+        sparePhotoUrls: sparePhotoUrls,
+        message: message,
       );
 }

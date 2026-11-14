@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:dio/dio.dart';
 import '../../../../core/error/exceptions.dart';
@@ -301,8 +300,9 @@ class AuthRemoteDataSource {
 
   Future<MultipartFile> _registrationDocument(String filePath) async {
     final xFile = XFile(filePath);
-    final rawName =
-        kIsWeb ? xFile.name : filePath.split('/').last.split('\\').last;
+    final rawName = const bool.fromEnvironment('dart.library.js_interop')
+        ? xFile.name
+        : filePath.split('/').last.split('\\').last;
 
     final String filename = (rawName.isEmpty ||
             rawName.startsWith('blob:') ||
@@ -318,7 +318,7 @@ class AuthRemoteDataSource {
       _ => DioMediaType('image', 'jpeg'),
     };
 
-    if (kIsWeb) {
+    if (const bool.fromEnvironment('dart.library.js_interop')) {
       final bytes = await xFile.readAsBytes();
       return MultipartFile.fromBytes(
         bytes,

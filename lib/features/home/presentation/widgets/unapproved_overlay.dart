@@ -1,3 +1,4 @@
+import '../../../../core/di/session_dependencies.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -5,7 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
+import '../providers/home_providers.dart';
+import '../../../../core/theme/app_typography.dart';
 
 class UnapprovedOverlay extends ConsumerWidget {
   const UnapprovedOverlay({super.key});
@@ -24,7 +26,9 @@ class UnapprovedOverlay extends ConsumerWidget {
           ),
         ),
         // Modal Content
-        Center(
+        SafeArea(
+            child: Center(
+                child: SingleChildScrollView(
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 24),
             padding: const EdgeInsets.all(32),
@@ -86,12 +90,26 @@ class UnapprovedOverlay extends ConsumerWidget {
                     color: AppColors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 24),
+                if (ref.watch(sessionStateProvider).user?.role.isStore ==
+                        true ||
+                    ref.watch(sessionStateProvider).user?.role.isWorkshop ==
+                        true)
+                  TextButton(
+                      style: TextButton.styleFrom(
+                          foregroundColor: AppColors.textPrimary,
+                          textStyle: AppTypography.title,
+                          minimumSize: const Size(48, 48)),
+                      onPressed: () => ref
+                          .read(homeTabProvider.notifier)
+                          .state = MainNavigationTab.profile,
+                      child: const Text('Completar perfiles')),
+                const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     onPressed: () {
-                      ref.read(authProvider.notifier).logout().then((_) {
+                      ref.read(accountActionsProvider).logout().then((_) {
                         if (context.mounted) {
                           context.go(RouteNames.login);
                         }
@@ -120,7 +138,7 @@ class UnapprovedOverlay extends ConsumerWidget {
               ],
             ),
           ),
-        ),
+        ))),
       ],
     );
   }

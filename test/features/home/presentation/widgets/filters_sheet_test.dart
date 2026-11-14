@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guiautomotriz_mobile/core/domain/enums/service_type.dart';
-import 'package:guiautomotriz_mobile/features/catalog/domain/entities/specialty.dart';
-import 'package:guiautomotriz_mobile/features/catalog/presentation/providers/catalog_providers.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/domain/entities/specialty.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/presentation/providers/catalog_providers.dart';
 import 'package:guiautomotriz_mobile/features/home/domain/entities/home_filters.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/widgets/filters_sheet.dart';
 

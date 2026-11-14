@@ -1,3 +1,5 @@
+import 'package:guiautomotriz_mobile/core/domain/enums/user_role.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/account_profiles.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6,14 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:guiautomotriz_mobile/core/domain/enums/account_status.dart';
 import 'package:guiautomotriz_mobile/core/error/failures.dart';
 import 'package:guiautomotriz_mobile/core/storage/secure_storage.dart';
-import 'package:guiautomotriz_mobile/features/auth/domain/entities/user.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/user.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/repositories/auth_repository.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/login_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/register_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/update_profile_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/upload_avatar_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/providers/auth_provider.dart';
-import 'package:guiautomotriz_mobile/features/auth/presentation/providers/auth_state.dart';
+import 'package:guiautomotriz_mobile/core/session/auth_state.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/widgets/account_deletion_section.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -105,6 +107,26 @@ void main() {
     name: 'Social Driver',
     authProvider: 'google',
   );
+
+  testWidgets('dual account deletion explains that both profiles are affected',
+      (tester) async {
+    final dual = passwordUser.copyWith(
+        profiles: const AccountProfiles(
+            active: UserRole.store, storeId: 's', workshopId: 'w'));
+    final notifier = _ActionAuthNotifier(user: dual);
+    await _pumpSection(tester, user: dual, notifier: notifier);
+    await tester.tap(find.byKey(const Key('request-account-deletion')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('afecta a tu tienda y a tu taller'),
+        findsOneWidget);
+    expect(find.textContaining('No se eliminan por separado'), findsOneWidget);
+    expect(
+        tester
+            .widget<ElevatedButton>(
+                find.byKey(const Key('confirm-account-deletion')))
+            .onPressed,
+        isNull);
+  });
 
   testWidgets('requires current password and the exact DELETE confirmation',
       (tester) async {

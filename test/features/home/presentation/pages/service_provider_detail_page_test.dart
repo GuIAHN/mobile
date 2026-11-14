@@ -13,7 +13,7 @@ import 'package:guiautomotriz_mobile/features/home/domain/entities/provider_deta
 import 'package:guiautomotriz_mobile/features/home/presentation/pages/mechanic_detail_page.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/pages/store_detail_page.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/providers/home_providers.dart';
-import 'package:guiautomotriz_mobile/features/home/presentation/widgets/provider_detail_widgets.dart';
+import 'package:guiautomotriz_mobile/shared/widgets/provider_detail_widgets.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/widgets/provider_detail_skeleton.dart';
 import 'package:guiautomotriz_mobile/features/reviews/presentation/widgets/provider_feedback_integration.dart';
 import 'package:guiautomotriz_mobile/features/reviews/domain/entities/my_review_status.dart';

@@ -1,5 +1,7 @@
+import '../../../../core/session/profile_generation_provider.dart';
+import '../../../../core/session/session_generation_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../domain/entities/user_car.dart';
+import '../../../../core/domain/entities/user_car.dart';
 
 /// Vehicle draft containing the model and free vehicle details.
 class UserCarDraft extends UserCar {
@@ -56,4 +58,4 @@ class RegisterVehiclesNotifier extends StateNotifier<List<UserCarDraft>> {
 final registerVehiclesProvider =
     StateNotifierProvider<RegisterVehiclesNotifier, List<UserCarDraft>>((ref) {
   return RegisterVehiclesNotifier();
-});
+}, dependencies: [profileGenerationProvider, sessionGenerationProvider]);

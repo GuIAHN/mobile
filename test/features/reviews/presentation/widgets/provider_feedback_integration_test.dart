@@ -30,7 +30,7 @@ class _Storage extends SecureStorage {
 
 void main() {
   for (final succeeds in [true, false]) {
-    testWidgets('contact result $succeeds preserves review eligibility',
+    testWidgets('contact result $succeeds never hides the review entry',
         (tester) async {
       final repository = _Repository();
       final storage = _Storage();
@@ -68,14 +68,13 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(find.text('Ver reseñas de clientes'), findsOneWidget);
-      expect(find.text('DEJAR VALORACIÓN'), findsNothing);
+      expect(find.text('DEJAR VALORACIÓN'), findsOneWidget);
       await tester.tap(find.text('Registrar contacto'));
       await tester.pumpAndSettle();
 
       expect(results, [succeeds]);
       expect(storage.contacted.contains('profile-1'), succeeds);
-      expect(find.text('DEJAR VALORACIÓN'),
-          succeeds ? findsOneWidget : findsNothing);
+      expect(find.text('DEJAR VALORACIÓN'), findsOneWidget);
       verify(() => repository.trackProviderContact('profile-1', 'WHATSAPP'))
           .called(1);
       expect(tester.takeException(), isNull);
@@ -142,7 +141,13 @@ void main() {
       )))),
     ));
     await tester.pumpAndSettle();
-    expect(keys, [(targetId: 'store-user', offerId: 'offer-123')]);
+    expect(keys, [
+      (
+        targetId: 'store-user',
+        offerId: 'offer-123',
+        profile: ReviewTargetProfile.store
+      )
+    ]);
     await tester.tap(find.text('DEJAR VALORACIÓN'));
     await tester.pumpAndSettle();
     expect(find.text('¿Cómo fue tu experiencia?'), findsOneWidget);

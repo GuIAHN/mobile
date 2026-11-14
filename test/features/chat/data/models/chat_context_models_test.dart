@@ -3,6 +3,33 @@ import 'package:guiautomotriz_mobile/features/chat/data/models/chat_conversation
 import 'package:guiautomotriz_mobile/features/chat/data/models/chat_thread_model.dart';
 
 void main() {
+  test('conversation context uses the request ID rather than its offer ID', () {
+    final chat = ChatConversationModel.fromJson(const {
+      'id': 'conversation',
+      'offerId': 'offer',
+      'searchRequestId': 'request',
+      'hasQuote': true,
+      'offerStatus': 'INQUIRY',
+    });
+    expect(chat.threadId, 'request');
+    expect(chat.offerId, 'offer');
+    expect(
+        chat
+            .withRealtimePreview(
+                lastMessage: 'Hola',
+                lastMessageIsFromMe: false,
+                unreadCount: 1,
+                lastMessageAt: DateTime.utc(2026))
+            .threadId,
+        'request');
+    expect(ChatConversationModel.fromJson(const {'id': 'direct'}).threadId,
+        'DIRECT');
+    expect(
+        ChatConversationModel.fromJson(
+            const {'id': 'legacy', 'offerId': 'offer'}).threadId,
+        'offer');
+  });
+
   test('thread model preserves nested catch-all and parent metadata', () {
     final model = ChatThreadModel.fromJson(const {
       'id': 'request-1',

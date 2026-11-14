@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guiautomotriz_mobile/core/utils/formatters.dart';
-import 'package:guiautomotriz_mobile/features/home/presentation/widgets/store_dashboard/billing_balance_card.dart';
+import 'package:guiautomotriz_mobile/features/reports/presentation/widgets/store_dashboard/billing_balance_card.dart';
 import 'package:guiautomotriz_mobile/shared/widgets/dashboard/dashboard.dart';
-import 'package:guiautomotriz_mobile/features/home/presentation/widgets/store_dashboard/store_dashboard_view.dart';
+import 'package:guiautomotriz_mobile/features/reports/presentation/widgets/store_dashboard/store_dashboard_view.dart';
 import 'package:guiautomotriz_mobile/features/reports/domain/entities/store_dashboard.dart';
 import 'package:guiautomotriz_mobile/features/reports/presentation/providers/reports_provider.dart';
 

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../../core/theme/app_colors.dart';
-import 'card_tokens.dart';
+import '../../../../../shared/widgets/card_tokens.dart';
 
 /// Un dato de metadata: texto con ícono opcional.
 class MetaItem {
@@ -49,7 +49,8 @@ class MetaLine extends StatelessWidget {
       final itemColor = item.color ?? color;
 
       if (i > 0) {
-        children.add(Text('·', style: baseStyle.copyWith(color: AppColors.grey400)));
+        children.add(
+            Text('·', style: baseStyle.copyWith(color: AppColors.grey400)));
       }
 
       if (item.icon == null) {

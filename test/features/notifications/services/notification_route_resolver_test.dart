@@ -1,8 +1,57 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guiautomotriz_mobile/core/router/route_names.dart';
-import 'package:guiautomotriz_mobile/features/notifications/services/notification_route_resolver.dart';
+import 'package:guiautomotriz_mobile/core/notifications/notification_route_resolver.dart';
 
 void main() {
+  test(
+      'request changes prefer the conversation and otherwise open the store request',
+      () {
+    expect(
+        NotificationRouteResolver.resolve(
+            type: 'offer.request_changed',
+            data: const {
+              'offerId': 'offer',
+              'conversationId': 'chat',
+              'searchRequestId': 'request'
+            }),
+        '/chats/chat');
+    expect(
+        NotificationRouteResolver.resolve(
+            type: 'offer.request_changed',
+            data: const {'offerId': 'offer', 'searchRequestId': 'request'}),
+        '/sales/request');
+    expect(
+        NotificationRouteResolver.resolve(
+            type: 'offer.request_changed', data: const {'offerId': 'offer'}),
+        '/notifications');
+  });
+  for (final changed in [
+    const ['price', 'photos'],
+    '["price","photos"]',
+    'price,photos'
+  ]) {
+    test('updated offers route with review context, changed=$changed', () {
+      final route = Uri.parse(NotificationRouteResolver.resolve(
+          type: 'offer.updated',
+          data: {
+            'offerId': 'offer',
+            'searchRequestId': 'request',
+            'changed': changed
+          }));
+      expect(route.path, '/purchases/request');
+      expect(route.queryParameters,
+          {'offerUpdated': 'offer', 'changed': 'price,photos'});
+      final chat = Uri.parse(
+          NotificationRouteResolver.resolve(type: 'offer.updated', data: {
+        'offerId': 'offer',
+        'searchRequestId': 'request',
+        'conversationId': 'chat',
+        'changed': changed
+      }));
+      expect(chat.path, '/chats/chat');
+    });
+  }
+
   group('NotificationRouteResolver', () {
     test('opens messages and inquiries in their conversation', () {
       expect(

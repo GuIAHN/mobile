@@ -1,3 +1,4 @@
+import 'package:guiautomotriz_mobile/core/composition/profile_setup_integration.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -5,9 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/widgets/store_catalog_helper.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/widgets/store_summary_step.dart';
-import 'package:guiautomotriz_mobile/features/catalog/domain/entities/category.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/domain/entities/brand.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/presentation/providers/vehicle_providers.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/domain/entities/category.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/brand.dart';
+import 'package:guiautomotriz_mobile/shared/vehicles/presentation/providers/vehicle_providers.dart';
 
 void main() {
   const brands = [
@@ -29,7 +30,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [brandsProvider.overrideWith(brandsOverride)],
-        child: MaterialApp(
+        child: ProfileSetupIntegration(
+            child: MaterialApp(
           home: MediaQuery(
             data: MediaQueryData(
               size: size,
@@ -43,7 +45,7 @@ void main() {
               ),
             ),
           ),
-        ),
+        )),
       ),
     );
   }

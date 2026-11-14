@@ -1,3 +1,4 @@
+import '../../../../core/utils/offer_photo_urls.dart';
 import '../../domain/entities/chat_conversation.dart';
 
 class ChatConversationModel extends ChatConversation {
@@ -23,10 +24,15 @@ class ChatConversationModel extends ChatConversation {
     super.hasQuote,
     super.isInquiry,
     super.price,
+    super.quantity,
+    super.unitPrice,
+    super.quantityAssumed,
     super.deliveryCost,
     super.totalCost,
     super.spareBrand,
     super.sparePhotoUrl,
+    super.sparePhotoUrls,
+    super.requestChangedSinceQuote,
     super.storeLogoUrl,
     super.storeUserId,
     super.storeId,
@@ -77,8 +83,10 @@ class ChatConversationModel extends ChatConversation {
     return ChatConversationModel(
       id: json['id'] as String,
       conversationId: json['conversationId'] as String?,
-      threadId:
-          json['threadId'] as String? ?? json['offerId'] as String? ?? 'DIRECT',
+      threadId: json['threadId'] as String? ??
+          json['searchRequestId'] as String? ??
+          json['offerId'] as String? ??
+          'DIRECT',
       participantName: json['participantName'] as String? ?? 'Usuario',
       participantAvatarUrl: json['participantAvatarUrl'] as String?,
       lastMessage: json['lastMessage'] as String? ?? '',
@@ -111,10 +119,16 @@ class ChatConversationModel extends ChatConversation {
       isInquiry: json['isInquiry'] as bool? ??
           (json['offerStatus'] as String?) == 'INQUIRY',
       price: parseDouble(json['price']),
+      quantity: int.tryParse(json['quantity']?.toString() ?? '') ?? 1,
+      unitPrice: double.tryParse(
+          (json['unitPrice'] ?? json['offerUnitPrice'])?.toString() ?? ''),
+      quantityAssumed: json['quantityAssumed'] == true,
       deliveryCost: parseDouble(json['deliveryCost']),
       totalCost: parseDouble(json['totalCost']),
       spareBrand: json['spareBrand'] as String?,
-      sparePhotoUrl: json['sparePhotoUrl'] as String?,
+      sparePhotoUrl: offerPhotoUrls(json).firstOrNull,
+      sparePhotoUrls: offerPhotoUrls(json),
+      requestChangedSinceQuote: json['requestChangedSinceQuote'] == true,
       storeLogoUrl: json['storeLogoUrl'] as String?,
       storeUserId: json['storeUserId'] as String?,
       storeId: json['storeId'] as String?,

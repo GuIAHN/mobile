@@ -1,2 +1,2 @@
-// Compatibility export for code internal to the catalog feature.
-export '../../../../core/data/models/specialty_model.dart';
+// Compatibility import; implementation belongs to its canonical shared/root owner.
+export '../../../../shared/catalog/data/models/specialty_model.dart';

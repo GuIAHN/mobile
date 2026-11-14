@@ -14,6 +14,7 @@ class ProviderReviewActionCard extends ConsumerWidget {
   final String providerProfileId;
   final String providerName;
   final String? offerId;
+  final ReviewTargetProfile targetProfile;
 
   const ProviderReviewActionCard({
     super.key,
@@ -21,6 +22,7 @@ class ProviderReviewActionCard extends ConsumerWidget {
     required this.providerProfileId,
     required this.providerName,
     this.offerId,
+    this.targetProfile = ReviewTargetProfile.mechanic,
   });
 
   Future<void> _openForm(BuildContext context) async {
@@ -30,6 +32,8 @@ class ProviderReviewActionCard extends ConsumerWidget {
       backgroundColor: Colors.transparent,
       builder: (_) => WriteReviewBottomSheet(
         targetId: targetId,
+        targetProfile:
+            offerId == null ? targetProfile : ReviewTargetProfile.store,
         offerId: offerId,
         providerName: providerName,
       ),
@@ -38,14 +42,14 @@ class ProviderReviewActionCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final myReview =
-        ref.watch(myReviewProvider((targetId: targetId, offerId: offerId)));
+    final myReview = ref.watch(myReviewProvider((
+      targetId: targetId,
+      offerId: offerId,
+      profile: offerId == null ? targetProfile : ReviewTargetProfile.store
+    )));
     final hasPurchaseContext = offerId?.trim().isNotEmpty == true;
-    final contacted = hasPurchaseContext
-        ? const AsyncValue<bool>.data(true)
-        : ref.watch(hasContactedProviderProvider(providerProfileId));
 
-    if (myReview.isLoading || contacted.isLoading) {
+    if (myReview.isLoading) {
       return Container(
         height: 88,
         decoration: BoxDecoration(
@@ -61,7 +65,7 @@ class ProviderReviewActionCard extends ConsumerWidget {
       );
     }
 
-    if (myReview.hasError || contacted.hasError) {
+    if (myReview.hasError) {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -85,13 +89,13 @@ class ProviderReviewActionCard extends ConsumerWidget {
             ),
             TextButton(
               onPressed: () {
-                ref.invalidate(
-                    myReviewProvider((targetId: targetId, offerId: offerId)));
-                if (!hasPurchaseContext) {
-                  ref.invalidate(
-                    hasContactedProviderProvider(providerProfileId),
-                  );
-                }
+                ref.invalidate(myReviewProvider((
+                  targetId: targetId,
+                  offerId: offerId,
+                  profile: offerId == null
+                      ? targetProfile
+                      : ReviewTargetProfile.store
+                )));
               },
               style: TextButton.styleFrom(
                 minimumSize: const Size(48, 48),
@@ -110,8 +114,7 @@ class ProviderReviewActionCard extends ConsumerWidget {
     }
 
     final status = myReview.valueOrNull;
-    final canReview = contacted.valueOrNull ?? false;
-    if (status == null || (!status.hasReviewed && !canReview)) {
+    if (status == null) {
       return const SizedBox.shrink();
     }
 
@@ -156,7 +159,9 @@ class ProviderReviewActionCard extends ConsumerWidget {
                       const SizedBox(height: AppSpacing.xs),
                       Text(
                         review == null
-                            ? 'Ayuda a otros conductores a elegir mejor.'
+                            ? (hasPurchaseContext
+                                ? 'Ayuda a otros conductores a elegir mejor.'
+                                : 'Valora el servicio que recibiste. Para publicar debes haber contactado desde Llamar o WhatsApp en la app.')
                             : 'Puedes actualizarla cuando quieras.',
                         style: AppTypography.bodySm,
                       ),
@@ -177,9 +182,11 @@ class ProviderReviewActionCard extends ConsumerWidget {
               ),
             ],
             const SizedBox(height: AppSpacing.md),
-            SizedBox(
-              width: double.infinity,
-              height: AppSpacing.buttonHeightMd,
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: double.infinity,
+                minHeight: AppSpacing.buttonHeightMd,
+              ),
               child: OutlinedButton.icon(
                 onPressed: () => _openForm(context),
                 icon: AppLineIcon(
@@ -193,6 +200,10 @@ class ProviderReviewActionCard extends ConsumerWidget {
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.md,
+                  ),
                   foregroundColor: AppColors.primaryInk,
                   side: const BorderSide(color: AppColors.primary),
                   shape: RoundedRectangleBorder(

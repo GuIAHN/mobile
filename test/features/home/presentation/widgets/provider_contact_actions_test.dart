@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:guiautomotriz_mobile/features/home/presentation/widgets/provider_detail_widgets.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/domain/entities/user_car.dart';
+import 'package:guiautomotriz_mobile/shared/widgets/provider_detail_widgets.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/user_car.dart';
 
 void main() {
   test('builds a WhatsApp inquiry with the selected vehicle', () {

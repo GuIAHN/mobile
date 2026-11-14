@@ -14,7 +14,7 @@ import 'package:guiautomotriz_mobile/features/auth/presentation/pages/register_t
 import 'package:guiautomotriz_mobile/features/auth/presentation/pages/register_user_page.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/pages/register_workshop_page.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/providers/auth_provider.dart';
-import 'package:guiautomotriz_mobile/features/auth/presentation/providers/auth_state.dart';
+import 'package:guiautomotriz_mobile/core/session/auth_state.dart';
 import 'package:guiautomotriz_mobile/features/vehicles/presentation/pages/register_vehicles_page.dart';
 import 'package:mocktail/mocktail.dart';
 

@@ -64,6 +64,10 @@ class PushNotificationsService {
   static final FirebaseMessaging _messaging = FirebaseMessaging.instance;
   static final StreamController<NotificationTap> _notificationTapController =
       StreamController<NotificationTap>.broadcast();
+  static final StreamController<NotificationTap> _foregroundController =
+      StreamController<NotificationTap>.broadcast();
+  static Stream<NotificationTap> get onForegroundNotification =>
+      _foregroundController.stream;
   static NotificationTap? _initialNotificationTap;
   static bool _initialized = false;
 
@@ -137,10 +141,10 @@ class PushNotificationsService {
       // duplicar con el toast interno (AppNotificationToast) que se dispara
       // vía el WebSocket cuando la app está abierta - ver
       // core/notifications/foreground_notification_toast_provider.dart.
-      // Este listener solo queda para logging/debug.
+      // Si el socket no está conectado, la app usa este evento para refrescar datos.
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
         debugPrint('Got a message whilst in the foreground!');
-        debugPrint('Message data: ${message.data}');
+        _foregroundController.add(NotificationTap.fromRemoteMessage(message));
       });
 
       FirebaseMessaging.onMessageOpenedApp.listen(_handleRemoteMessageTap);
