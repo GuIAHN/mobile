@@ -20,20 +20,20 @@ void main() {
 
   test('returns the domain response from the remote adapter', () async {
     const response = PlacesSearchResponseModel(results: []);
-    when(() => remoteDataSource.search('Tegucigalpa'))
+    when(() => remoteDataSource.search('Caracas'))
         .thenAnswer((_) async => response);
 
-    final result = await repository.search('Tegucigalpa');
+    final result = await repository.search('Caracas');
 
     expect(
         result.getOrElse(() => throw StateError('Expected success')), response);
   });
 
   test('maps malformed external data to a domain ParseFailure', () async {
-    when(() => remoteDataSource.search('Tegucigalpa'))
+    when(() => remoteDataSource.search('Caracas'))
         .thenThrow(const ParseException());
 
-    final result = await repository.search('Tegucigalpa');
+    final result = await repository.search('Caracas');
 
     expect(result.fold((failure) => failure, (_) => null), isA<ParseFailure>());
   });
