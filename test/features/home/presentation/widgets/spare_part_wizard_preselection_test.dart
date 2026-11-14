@@ -205,8 +205,8 @@ void main() {
       email: 'requester@example.com',
       name: 'Requester',
       role: UserRole.workshop,
-      latitude: 14.0723,
-      longitude: -87.1921,
+      latitude: 10.4806,
+      longitude: -66.9036,
     );
     const tree = <CategoryNode>[
       CategoryNode(
@@ -233,8 +233,8 @@ void main() {
         details: 'Necesito identificar la pieza',
         fotoUrl: null,
         partType: PartType.original,
-        lat: 14.0723,
-        lon: -87.1921,
+        lat: 10.4806,
+        lon: -66.9036,
       ),
     ).thenAnswer((_) async => const Right({'id': 'request-1'}));
 
@@ -290,8 +290,8 @@ void main() {
         details: 'Necesito identificar la pieza',
         fotoUrl: null,
         partType: PartType.original,
-        lat: 14.0723,
-        lon: -87.1921,
+        lat: 10.4806,
+        lon: -66.9036,
       ),
     ).called(1);
   });
@@ -453,8 +453,8 @@ void main() {
       id: 'user-1',
       email: 'driver@example.com',
       name: 'Driver',
-      latitude: 14.0723,
-      longitude: -87.1921,
+      latitude: 10.4806,
+      longitude: -66.9036,
     );
     final authNotifier = _TestAuthNotifier(
       const AuthState(status: AuthStatus.authenticated, user: user),

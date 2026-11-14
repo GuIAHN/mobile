@@ -30,11 +30,11 @@
 
 - [x] **Step 1: Escribir la prueba de regresión**
 
-Crear un usuario autenticado con `latitude: 14.0723` y
-`longitude: -87.1921`, navegar mediante la UI hasta el paso 3 y comprobar:
+Crear un usuario autenticado con `latitude: 10.4806` y
+`longitude: -66.9036`, navegar mediante la UI hasta el paso 3 y comprobar:
 
 ```dart
-expect(find.text('14.0723, -87.1921'), findsOneWidget);
+expect(find.text('10.4806, -66.9036'), findsOneWidget);
 expect(find.text('Última ubicación guardada'), findsOneWidget);
 expect(
   tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Enviar solicitud')).onPressed,

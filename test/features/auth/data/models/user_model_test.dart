@@ -9,13 +9,13 @@ void main() {
       'email': 'driver@example.com',
       'name': 'Driver',
       'location': {
-        'lat': 14.0723,
-        'lon': -87.1921,
+        'lat': 10.4806,
+        'lon': -66.9036,
       },
     });
 
-    expect(user.latitude, 14.0723);
-    expect(user.longitude, -87.1921);
+    expect(user.latitude, 10.4806);
+    expect(user.longitude, -66.9036);
   });
 
   test('maps the mechanic description returned inside the provider profile',

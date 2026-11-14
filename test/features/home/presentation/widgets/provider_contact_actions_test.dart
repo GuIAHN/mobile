@@ -14,12 +14,12 @@ void main() {
       ),
     );
     final uri = ContactActions.whatsappUri(
-      '9999-9999',
+      '0412-1234567',
       message: message,
     );
 
     expect(uri.host, 'wa.me');
-    expect(uri.path, '/50499999999');
+    expect(uri.path, '/584121234567');
     expect(uri.queryParameters['text'], contains('Marca: Toyota'));
     expect(uri.queryParameters['text'], contains('Modelo: Corolla'));
     expect(uri.queryParameters['text'], contains('Año: 2020'));

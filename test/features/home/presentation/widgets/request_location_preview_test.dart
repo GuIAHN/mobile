@@ -116,8 +116,8 @@ void main() {
       _testApp(
         RequestLocationPreview(
           selection: const RequestLocationSelection(
-            latitude: 14.0723,
-            longitude: -87.1921,
+            latitude: 10.4806,
+            longitude: -66.9036,
             source: RequestLocationSource.profile,
           ),
           onTap: () {},
@@ -126,7 +126,7 @@ void main() {
     );
 
     expect(find.text('Última ubicación guardada'), findsOneWidget);
-    expect(find.text('14.0723, -87.1921'), findsOneWidget);
+    expect(find.text('10.4806, -66.9036'), findsOneWidget);
   });
 
   testWidgets('the card supports a small phone and enlarged text',

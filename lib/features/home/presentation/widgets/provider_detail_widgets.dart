@@ -662,8 +662,6 @@ abstract class ContactActions {
       cleanDigits = '58${cleanDigits.substring(1)}';
     } else if (cleanDigits.length == 10 && cleanDigits.startsWith('4')) {
       cleanDigits = '58$cleanDigits';
-    } else if (cleanDigits.length == 8) {
-      cleanDigits = '504$cleanDigits';
     }
     return Uri.https(
       'wa.me',

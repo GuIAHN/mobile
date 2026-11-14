@@ -86,9 +86,9 @@ Widget _testApp({
 
 void main() {
   const selected = RequestLocationSelection(
-    latitude: 14.0723,
-    longitude: -87.1921,
-    label: 'Tegucigalpa',
+    latitude: 10.4806,
+    longitude: -66.9036,
+    label: 'Caracas',
     source: RequestLocationSource.mapTap,
   );
 
@@ -124,9 +124,9 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(saved, const LatLng(14.0723, -87.1921));
+    expect(saved, const LatLng(10.4806, -66.9036));
     expect(find.byKey(const Key('provider-location-preview')), findsOneWidget);
-    expect(find.text('14.0723, -87.1921'), findsOneWidget);
+    expect(find.text('10.4806, -66.9036'), findsOneWidget);
     expect(find.text('Ubicación configurada'), findsOneWidget);
     expect(find.byKey(const Key('edit-provider-location')), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -180,8 +180,8 @@ void main() {
             email: 'workshop@example.com',
             name: 'Taller Central',
             role: UserRole.workshop,
-            latitude: 14.0723,
-            longitude: -87.1921,
+            latitude: 10.4806,
+            longitude: -66.9036,
           ),
           size: size,
           textScaler: const TextScaler.linear(2),
@@ -208,8 +208,8 @@ void main() {
           email: 'store@example.com',
           name: 'Repuestos Centro',
           role: UserRole.store,
-          latitude: 14.0723,
-          longitude: -87.1921,
+          latitude: 10.4806,
+          longitude: -66.9036,
         ),
         size: const Size(320, 700),
       ),
@@ -248,21 +248,21 @@ void main() {
         name: null,
         photo: null,
         phone: null,
-        latitude: 14.0723,
-        longitude: -87.1921,
+        latitude: 10.4806,
+        longitude: -66.9036,
       ),
     ).thenAnswer((_) async => const Right(responseWithoutLocation));
     final notifier = _TestAuthNotifier(repository, current);
     addTearDown(notifier.dispose);
 
     final failure = await notifier.updateLocation(
-      latitude: 14.0723,
-      longitude: -87.1921,
+      latitude: 10.4806,
+      longitude: -66.9036,
     );
 
     expect(failure, isNull);
-    expect(notifier.state.user?.latitude, 14.0723);
-    expect(notifier.state.user?.longitude, -87.1921);
+    expect(notifier.state.user?.latitude, 10.4806);
+    expect(notifier.state.user?.longitude, -66.9036);
     expect(notifier.state.status, AuthStatus.authenticated);
   });
 }

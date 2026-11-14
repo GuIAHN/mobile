@@ -17,8 +17,8 @@ class _FakeLocationService extends LocationService {
 
   @override
   Future<Position> getCurrentPosition() async => Position(
-        longitude: -87.1921,
-        latitude: 14.0723,
+        longitude: -66.9036,
+        latitude: 10.4806,
         timestamp: DateTime(2026),
         accuracy: 5,
         altitude: 0,
@@ -34,7 +34,7 @@ class _FakeLocationService extends LocationService {
     double latitude,
     double longitude,
   ) async =>
-      'Tegucigalpa';
+      'Caracas';
 }
 
 void main() {
@@ -101,9 +101,9 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(selectedLocation, const LatLng(14.0723, -87.1921));
+    expect(selectedLocation, const LatLng(10.4806, -66.9036));
     expect(confirmed, isFalse);
-    expect(find.text('Tegucigalpa'), findsOneWidget);
+    expect(find.text('Caracas'), findsOneWidget);
     expect(find.text('Tu ubicación actual'), findsOneWidget);
   });
 

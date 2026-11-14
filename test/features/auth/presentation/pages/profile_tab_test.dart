@@ -374,7 +374,7 @@ void main() {
       id: 'consumer-1',
       email: 'consumer@gmail.com',
       name: 'Usuario Consumidor',
-      phone: '+504 9999 1111',
+      phone: '+58 9999 1111',
       role: UserRole.consumer,
     );
 
@@ -403,7 +403,7 @@ void main() {
 
     expect(nameTop, lessThan(contactTop));
     expect(contactTop, lessThan(accountTop));
-    expect(find.text('+504 9999 1111'), findsOneWidget);
+    expect(find.text('+58 9999 1111'), findsOneWidget);
     expect(find.text('consumer@gmail.com'), findsOneWidget);
     expect(find.text('CONSUMIDOR'), findsOneWidget);
   });
@@ -420,7 +420,7 @@ void main() {
       id: 'consumer-1',
       email: 'usuario.con.correo.extenso@example.com',
       name: 'Usuario con nombre completo extenso',
-      phone: '+50499991111',
+      phone: '+5899991111',
       role: UserRole.consumer,
     );
 
@@ -482,7 +482,7 @@ void main() {
       id: 'consumer-android',
       email: 'consumer.pixel@example.com',
       name: 'Usuario Android',
-      phone: '+504 9999 1111',
+      phone: '+58 9999 1111',
       role: UserRole.consumer,
     );
     const car = UserCar(

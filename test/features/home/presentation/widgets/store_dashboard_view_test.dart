@@ -26,7 +26,7 @@ void main() {
                 id: 'M-T10',
                 title: 'Saldo pendiente con GuIA-HN',
                 subtitle: 'Comisión sin pagar',
-                unit: 'currency_hnl',
+                unit: 'currency_usd',
                 availability: 'AVAILABLE',
                 payload: {'value': value},
               ),
@@ -51,7 +51,7 @@ void main() {
               metric: MetricResult(
                 id: 'M-T06',
                 title: 'Ventas brutas (GMV)',
-                unit: 'currency_hnl',
+                unit: 'currency_usd',
                 availability: 'AVAILABLE',
                 payload: {'value': value, 'deltaPct': 12.5},
               ),
