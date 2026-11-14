@@ -1,6 +1,6 @@
 import 'package:dartz/dartz.dart';
 import '../../../../core/error/failures.dart';
-import '../entities/user_car.dart';
+import '../../../../core/domain/entities/user_car.dart';
 import '../repositories/vehicle_repository.dart';
 
 class GetUserCarsUseCase {

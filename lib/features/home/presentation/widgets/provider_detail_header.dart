@@ -6,7 +6,7 @@ import '../../../../core/theme/app_typography.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/domain/enums/service_type.dart';
 import '../../domain/entities/provider_detail.dart';
-import 'provider_detail_widgets.dart';
+import '../../../../shared/widgets/provider_detail_widgets.dart';
 import 'provider_photo.dart';
 
 /// Cabecera y comportamiento de desplazamiento del detalle de proveedor.

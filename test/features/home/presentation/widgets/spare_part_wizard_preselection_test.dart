@@ -5,21 +5,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:guiautomotriz_mobile/core/domain/enums/part_type.dart';
 import 'package:guiautomotriz_mobile/core/domain/enums/user_role.dart';
 import 'package:guiautomotriz_mobile/core/storage/secure_storage.dart';
-import 'package:guiautomotriz_mobile/features/auth/domain/entities/user.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/user.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/repositories/auth_repository.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/login_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/register_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/update_profile_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/upload_avatar_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/providers/auth_provider.dart';
-import 'package:guiautomotriz_mobile/features/auth/presentation/providers/auth_state.dart';
-import 'package:guiautomotriz_mobile/features/catalog/domain/entities/category_node.dart';
-import 'package:guiautomotriz_mobile/features/catalog/presentation/providers/catalog_providers.dart';
+import 'package:guiautomotriz_mobile/core/session/auth_state.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/domain/entities/category_node.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/presentation/providers/catalog_providers.dart';
 import 'package:guiautomotriz_mobile/features/home/domain/repositories/search_repository.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/providers/home_providers.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/widgets/spare_part_wizard/spare_part_wizard_page.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/domain/entities/user_car.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/presentation/providers/vehicle_providers.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/user_car.dart';
+import 'package:guiautomotriz_mobile/shared/vehicles/presentation/providers/vehicle_providers.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockAuthRepository extends Mock implements AuthRepository {}

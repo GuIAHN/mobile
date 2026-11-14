@@ -1,4 +1,4 @@
-import '../../domain/entities/pending_review.dart';
+import '../../../../core/domain/entities/pending_review.dart';
 
 class PendingReviewModel extends PendingReview {
   const PendingReviewModel({

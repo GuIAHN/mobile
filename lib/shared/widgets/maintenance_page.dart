@@ -1,25 +1,25 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'pressable_scale.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
-import '../../features/auth/presentation/providers/auth_provider.dart';
 
-class MaintenancePage extends ConsumerStatefulWidget {
+class MaintenancePage extends StatefulWidget {
   final String message;
+  final Future<void> Function() onRetry;
 
   const MaintenancePage({
     super.key,
     required this.message,
+    required this.onRetry,
   });
 
   @override
-  ConsumerState<MaintenancePage> createState() => _MaintenancePageState();
+  State<MaintenancePage> createState() => _MaintenancePageState();
 }
 
-class _MaintenancePageState extends ConsumerState<MaintenancePage>
+class _MaintenancePageState extends State<MaintenancePage>
     with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   bool _isRetrying = false;
@@ -43,11 +43,10 @@ class _MaintenancePageState extends ConsumerState<MaintenancePage>
     if (_isRetrying) return;
     setState(() => _isRetrying = true);
 
-    // Call checkAuthStatus to see if the API is responsive now
-    await ref.read(authProvider.notifier).checkAuthStatus();
-
-    if (mounted) {
-      setState(() => _isRetrying = false);
+    try {
+      await widget.onRetry();
+    } finally {
+      if (mounted) setState(() => _isRetrying = false);
     }
   }
 

@@ -1,11 +1,12 @@
+import 'package:guiautomotriz_mobile/core/composition/profile_setup_integration.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/widgets/store_catalog_helper.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/widgets/store_catalog_step.dart';
-import 'package:guiautomotriz_mobile/features/catalog/domain/entities/category.dart';
-import 'package:guiautomotriz_mobile/features/catalog/domain/entities/category_node.dart';
-import 'package:guiautomotriz_mobile/features/catalog/presentation/providers/catalog_providers.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/domain/entities/category.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/domain/entities/category_node.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/presentation/providers/catalog_providers.dart';
 
 void main() {
   const categoryTree = <CategoryNode>[
@@ -41,19 +42,19 @@ void main() {
       overrides: [
         categoryTreeProvider.overrideWith((ref) async => categoryTree),
       ],
-      child: MaterialApp(
+      child: ProfileSetupIntegration(
+          child: MaterialApp(
         home: Scaffold(
           body: StoreCatalogStep(
             catalogo: catalogo ?? const [],
             onSubcategoryToggled: onSubcategoryToggled ?? (_, __) {},
           ),
         ),
-      ),
+      )),
     );
   }
 
-  testWidgets(
-      'counts only the real subcategories, excluding the catch-all',
+  testWidgets('counts only the real subcategories, excluding the catch-all',
       (tester) async {
     await tester.pumpWidget(buildSubject());
     await tester.pumpAndSettle();
@@ -62,8 +63,7 @@ void main() {
     expect(find.text('2 disponibles'), findsOneWidget);
   });
 
-  testWidgets(
-      'never offers the catch-all option inside the category sheet',
+  testWidgets('never offers the catch-all option inside the category sheet',
       (tester) async {
     await tester.pumpWidget(buildSubject());
     await tester.pumpAndSettle();
@@ -74,12 +74,11 @@ void main() {
     expect(find.text('Pastillas de freno'), findsOneWidget);
     expect(find.text('Discos de freno'), findsOneWidget);
     expect(find.text('Otro'), findsNothing);
-    expect(find.byKey(const Key('store-subcategory-frenos-otro')),
-        findsNothing);
+    expect(
+        find.byKey(const Key('store-subcategory-frenos-otro')), findsNothing);
   });
 
-  testWidgets(
-      '"Seleccionar todas" never toggles the catch-all subcategory',
+  testWidgets('"Seleccionar todas" never toggles the catch-all subcategory',
       (tester) async {
     final toggled = <String>[];
     await tester.pumpWidget(buildSubject(

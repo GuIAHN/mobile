@@ -1,3 +1,5 @@
+import '../domain/enums/review_target_profile.dart';
+
 /// Nombres de ruta centralizados.
 /// Úsalos siempre en vez de strings literales al navegar.
 abstract class RouteNames {
@@ -55,10 +57,16 @@ abstract class RouteNames {
 
   // ── Reseñas ───────────────────────────────────────────────────────────────
   static const String providerReviews = '/reviews/:targetId';
-  static String providerReviewsPath(String targetId) => '/reviews/$targetId';
-  static String receivedReviewsPath(String targetId) => Uri(
+  static String providerReviewsPath(String targetId,
+          {ReviewTargetProfile profile = ReviewTargetProfile.mechanic}) =>
+      Uri(
+          path: '/reviews/$targetId',
+          queryParameters: {'profile': profile.value}).toString();
+  static String receivedReviewsPath(String targetId,
+          {ReviewTargetProfile profile = ReviewTargetProfile.mechanic}) =>
+      Uri(
         path: '/reviews/$targetId',
-        queryParameters: const {'view': 'received'},
+        queryParameters: {'view': 'received', 'profile': profile.value},
       ).toString();
   static const String pendingReviews = '/reviews-pending';
   static const String reviewEditor = '/review-editor';
@@ -69,6 +77,7 @@ abstract class RouteNames {
     String? offerId,
     required String providerName,
     bool readOnly = false,
+    ReviewTargetProfile? profile,
   }) {
     return Uri(
       path: reviewEditor,
@@ -78,6 +87,11 @@ abstract class RouteNames {
           'conversationId': conversationId!.trim(),
         if (offerId?.trim().isNotEmpty == true) 'offerId': offerId!.trim(),
         'providerName': providerName,
+        'profile': (profile ??
+                (offerId == null
+                    ? ReviewTargetProfile.mechanic
+                    : ReviewTargetProfile.store))
+            .value,
         if (readOnly) 'readOnly': 'true',
       },
     ).toString();

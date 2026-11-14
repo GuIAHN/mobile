@@ -13,7 +13,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../shared/widgets/api_error_message.dart';
 import '../providers/auth_provider.dart';
-import '../providers/auth_state.dart';
+import '../../../../core/session/auth_state.dart';
 import '../providers/social_registration_state.dart';
 
 // ── Tokens de pantalla ───────────────────────────────────────────────────────

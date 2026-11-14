@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../features/auth/domain/entities/user.dart';
-import '../../features/auth/presentation/providers/auth_provider.dart';
+import '../domain/entities/user.dart';
+import '../di/session_dependencies.dart';
 import '../domain/enums/user_role.dart';
 
 /// Provider reactivo que expone el usuario autenticado actual (o null).
 final currentUserProvider = Provider<User?>((ref) {
-  return ref.watch(authProvider).user;
+  return ref.watch(sessionStateProvider).user;
 });
 
 /// Provider reactivo que expone el rol del usuario autenticado actual.

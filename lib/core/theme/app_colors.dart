@@ -18,6 +18,8 @@ abstract class AppColors {
   static const Color tertiaryMuted =
       Color(0xFFDBEAFE); // azul muy suave (fondo)
 
+  static const Color profileBadge = Color(0xFF1565C0);
+
   // ── Celeste — Señales de confianza y metadata ────────────────────────────
   // Rol semántico: verificado, envío, distancia, rating, contadores y el
   // estado "cotizada/en progreso". El naranja queda reservado para

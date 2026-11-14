@@ -1,3 +1,4 @@
+import 'package:guiautomotriz_mobile/core/composition/profile_setup_integration.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9,12 +10,12 @@ import 'package:guiautomotriz_mobile/features/auth/presentation/widgets/store_ca
 import 'package:guiautomotriz_mobile/features/auth/presentation/widgets/store_catalog_step.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/widgets/store_summary_step.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/widgets/workshop_specialties_step.dart';
-import 'package:guiautomotriz_mobile/features/catalog/data/models/category_node_model.dart';
-import 'package:guiautomotriz_mobile/features/catalog/domain/entities/category.dart';
-import 'package:guiautomotriz_mobile/features/catalog/domain/entities/category_node.dart';
-import 'package:guiautomotriz_mobile/features/catalog/presentation/providers/catalog_providers.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/domain/entities/brand.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/presentation/providers/vehicle_providers.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/data/models/category_node_model.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/domain/entities/category.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/domain/entities/category_node.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/presentation/providers/catalog_providers.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/brand.dart';
+import 'package:guiautomotriz_mobile/shared/vehicles/presentation/providers/vehicle_providers.dart';
 
 void main() {
   testWidgets('catalog exposes loading and empty states', (tester) async {
@@ -25,14 +26,15 @@ void main() {
         overrides: [
           categoryTreeProvider.overrideWith((ref) => pendingTree.future),
         ],
-        child: MaterialApp(
+        child: ProfileSetupIntegration(
+            child: MaterialApp(
           home: Scaffold(
             body: StoreCatalogStep(
               catalogo: const [],
               onSubcategoryToggled: (_, __) {},
             ),
           ),
-        ),
+        )),
       ),
     );
 
@@ -56,14 +58,15 @@ void main() {
             throw Exception('network failure');
           }),
         ],
-        child: MaterialApp(
+        child: ProfileSetupIntegration(
+            child: MaterialApp(
           home: Scaffold(
             body: StoreCatalogStep(
               catalogo: const [],
               onSubcategoryToggled: (_, __) {},
             ),
           ),
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -104,7 +107,8 @@ void main() {
             ],
           ),
         ],
-        child: MaterialApp(
+        child: ProfileSetupIntegration(
+            child: MaterialApp(
           home: Scaffold(
             body: StoreCatalogStep(
               catalogo: const [],
@@ -114,7 +118,7 @@ void main() {
               },
             ),
           ),
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -159,7 +163,8 @@ void main() {
             ],
           ),
         ],
-        child: MaterialApp(
+        child: ProfileSetupIntegration(
+            child: MaterialApp(
           home: Scaffold(
             body: StoreCatalogStep(
               catalogo: const [],
@@ -168,7 +173,7 @@ void main() {
               },
             ),
           ),
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -233,7 +238,8 @@ void main() {
           ),
           categoryTreeProvider.overrideWith((ref) async => roots),
         ],
-        child: MaterialApp(
+        child: ProfileSetupIntegration(
+            child: MaterialApp(
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: const TextScaler.linear(2),
@@ -242,7 +248,7 @@ void main() {
             child: child!,
           ),
           home: const RegisterStorePage(),
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -327,7 +333,8 @@ void main() {
         overrides: [
           brandsProvider.overrideWith((ref) async => brands.toList()),
         ],
-        child: MaterialApp(
+        child: ProfileSetupIntegration(
+            child: MaterialApp(
           home: MediaQuery(
             data: const MediaQueryData(
               size: Size(320, 700),
@@ -348,7 +355,7 @@ void main() {
               ),
             ),
           ),
-        ),
+        )),
       ),
     );
     await tester.pumpAndSettle();
@@ -371,7 +378,8 @@ void main() {
   testWidgets('specialties exposes a recoverable error state', (tester) async {
     var retried = false;
     await tester.pumpWidget(
-      MaterialApp(
+      ProfileSetupIntegration(
+          child: MaterialApp(
         home: Scaffold(
           body: WorkshopSpecialtiesStep(
             selectedSpecialtyIds: const <String>{},
@@ -381,7 +389,7 @@ void main() {
             onRetry: () => retried = true,
           ),
         ),
-      ),
+      )),
     );
 
     expect(find.text('No pudimos cargar las especialidades'), findsOneWidget);

@@ -7,7 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../domain/entities/pending_review.dart';
+import '../../../../core/domain/entities/pending_review.dart';
 import '../../../../core/utils/media_url.dart';
 import '../providers/reviews_providers.dart';
 import '../widgets/write_review_bottom_sheet.dart';

@@ -1,3 +1,4 @@
+import '../../../../core/di/session_dependencies.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
@@ -11,8 +12,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/extensions.dart';
 import '../../../../shared/widgets/guia_map.dart';
 import '../../../../shared/widgets/primary_button.dart';
-import '../../../auth/domain/entities/user.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../core/domain/entities/user.dart';
 import '../../../../shared/location/domain/entities/request_location_selection.dart';
 import '../../../../shared/location/presentation/widgets/request_location_picker_dialog.dart';
 
@@ -154,7 +154,7 @@ class _ProviderLocationCardState extends ConsumerState<ProviderLocationCard> {
     double latitude,
     double longitude,
   ) {
-    return ref.read(authProvider.notifier).updateLocation(
+    return ref.read(accountActionsProvider).updateLocation(
           latitude: latitude,
           longitude: longitude,
         );

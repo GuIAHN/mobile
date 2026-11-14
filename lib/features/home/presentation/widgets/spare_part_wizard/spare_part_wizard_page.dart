@@ -1,5 +1,8 @@
+import '../../../../../shared/review_gate/pending_reviews_provider.dart';
+import '../../../../../shared/refresh/app_data_refresh.dart';
+import '../../../../../core/di/session_dependencies.dart';
 import '../../../../../core/error/failures.dart';
-import '../../../../../core/network/dio_client.dart';
+import '../../../../../shared/photos/presentation/photo_upload_providers.dart';
 import '../../../../../shared/photos/request_photos_controller.dart';
 import '../../../../../shared/photos/request_photos_editor.dart';
 import '../../../../../shared/widgets/request_quantity_field.dart';
@@ -18,14 +21,11 @@ import '../../../../../shared/widgets/error_view.dart';
 import '../../../../../shared/widgets/skeleton_loader.dart';
 import '../../../../../shared/utils/subcategory_presentation.dart';
 import '../../../../../core/services/location_service.dart';
-import '../../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../../core/domain/entities/user_car.dart';
-import '../../../../vehicles/presentation/providers/vehicle_providers.dart';
-import '../../../../vehicles/presentation/widgets/vehicle_selection_modal.dart';
-import '../../../../vehicles/presentation/widgets/_atoms/vehicle_type_illustration.dart';
-import '../../../../catalog/domain/entities/category.dart';
-import '../../../../chat/presentation/providers/chat_providers.dart';
-import '../../../../reviews/presentation/providers/reviews_providers.dart';
+import '../../../../../shared/vehicles/presentation/providers/vehicle_providers.dart';
+import '../../../../../shared/vehicles/presentation/widgets/vehicle_selection_modal.dart';
+import '../../../../../shared/widgets/vehicle_type_illustration.dart';
+import '../../../../../shared/catalog/domain/entities/category.dart';
 import '../../providers/home_providers.dart';
 import '../form_parts/form_part_type_selector.dart';
 import 'category_subcategory_selector_sheet.dart';
@@ -253,8 +253,7 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
   void initState() {
     super.initState();
     _pageController = PageController();
-    _photos =
-        RequestPhotosController(ref.read(dioClientProvider).uploadRequestImage);
+    _photos = RequestPhotosController(ref.read(requestPhotoUploadProvider));
     _photos.addListener(_onPhotosChanged);
     _quantityController.addListener(() {
       if (mounted) setState(() => _isDirty = true);
@@ -335,7 +334,7 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
   }
 
   Future<void> _loadCurrentRequestLocation() async {
-    final user = ref.read(authProvider).user;
+    final user = ref.read(sessionStateProvider).user;
     final usesSavedLocation = user?.role.usesSavedLocationForSearch ?? false;
     if (usesSavedLocation ||
         _requestedCurrentLocation ||
@@ -466,7 +465,7 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
   RequestLocationSeed _resolveEffectiveRequestLocation() {
     final isShared = ref.read(isLocationSharedProvider);
     final current = ref.read(userLocationProvider).valueOrNull;
-    final user = ref.read(authProvider).user;
+    final user = ref.read(sessionStateProvider).user;
     final canUseTemporaryLocation =
         !(user?.role.usesSavedLocationForSearch ?? false);
     return resolveRequestLocationSeed(
@@ -538,7 +537,7 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
           });
           return null;
         }, (car) {
-          ref.read(authProvider.notifier).addUserCar(car);
+          ref.read(accountActionsProvider).addUserCar(car);
           return car;
         });
         if (registeredCar == null) return;
@@ -678,7 +677,9 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
                         ref
                             .read(searchRequestNotifierProvider.notifier)
                             .reset();
-                        ref.invalidate(consumerRequestsProvider);
+                        ref
+                            .read(appDataRefreshProvider.notifier)
+                            .refresh({AppDataArea.requests});
                         widget.onSubmitted?.call();
                       },
                       style: ElevatedButton.styleFrom(
@@ -737,7 +738,7 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(authProvider);
+    ref.watch(sessionStateProvider);
     ref.watch(isLocationSharedProvider);
     ref.watch(userLocationProvider);
 

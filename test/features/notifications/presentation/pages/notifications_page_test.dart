@@ -1,3 +1,8 @@
+import 'package:guiautomotriz_mobile/core/router/app_router.dart';
+import 'package:guiautomotriz_mobile/core/session/profile_transport_gate.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/account_profiles.dart';
+import 'package:guiautomotriz_mobile/features/auth/presentation/providers/auth_provider.dart';
+import '../../../auth/presentation/providers/profile_switch_test.dart';
 import 'dart:async';
 
 import 'package:dartz/dartz.dart';
@@ -68,6 +73,12 @@ UserNotification _fixture(
 }
 
 Widget _routedSubject(_FakeNotificationsRepository repository) {
+  final gate = ProfileTransportGate();
+  final auth = ProfileAuthHarness(
+      profiles: MockProfiles(),
+      gate: gate,
+      user: storeUser.copyWith(
+          role: UserRole.consumer, profiles: const AccountProfiles()));
   final router = GoRouter(
     initialLocation: '/notifications',
     routes: [
@@ -85,6 +96,9 @@ Widget _routedSubject(_FakeNotificationsRepository repository) {
   );
   return ProviderScope(
     overrides: [
+      appRouterProvider.overrideWithValue(router),
+      authProvider.overrideWith((ref) => auth),
+      profileTransportGateProvider.overrideWith((ref) => gate),
       notificationsRepositoryProvider.overrideWithValue(repository),
     ],
     child: MaterialApp.router(

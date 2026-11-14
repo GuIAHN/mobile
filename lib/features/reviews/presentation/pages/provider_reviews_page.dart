@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../shared/widgets/paged_list_body.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_typography.dart';
 import '../providers/reviews_providers.dart';
 import '../widgets/review_card.dart';
 import '../widgets/write_review_bottom_sheet.dart';
@@ -15,14 +16,19 @@ import '../../../../shared/widgets/staggered_entrance.dart';
 class ProviderReviewsPage extends ConsumerWidget {
   final String targetId;
   final String? offerId;
+  final ReviewTargetProfile targetProfile;
   final bool isOwnProfile;
 
   const ProviderReviewsPage({
     super.key,
     required this.targetId,
     this.offerId,
+    ReviewTargetProfile? targetProfile,
     this.isOwnProfile = false,
-  });
+  }) : targetProfile = targetProfile ??
+            (offerId == null
+                ? ReviewTargetProfile.mechanic
+                : ReviewTargetProfile.store);
 
   void _showWriteReviewBottomSheet(BuildContext context) {
     if (offerId == null) return;
@@ -32,6 +38,7 @@ class ProviderReviewsPage extends ConsumerWidget {
       backgroundColor: Colors.transparent,
       builder: (context) => WriteReviewBottomSheet(
         targetId: targetId,
+        targetProfile: targetProfile,
         offerId: offerId!,
       ),
     );
@@ -39,11 +46,14 @@ class ProviderReviewsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final reviewsAsync = ref.watch(paginatedReviewsProvider(targetId));
+    final reviewsAsync = ref
+        .watch(paginatedReviewsProvider(ReviewTarget(targetId, targetProfile)));
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        toolbarHeight:
+            MediaQuery.textScalerOf(context).scale(48).clamp(56, 144),
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
@@ -51,14 +61,25 @@ class ProviderReviewsPage extends ConsumerWidget {
               color: AppColors.textPrimary),
           onPressed: () => context.pop(),
         ),
-        title: Text(
-          isOwnProfile ? 'Reseñas recibidas' : 'Reseñas',
-          style: GoogleFonts.hankenGrotesk(
-            fontSize: 16.5,
-            fontWeight: FontWeight.w800,
-            color: AppColors.textPrimary,
-          ),
-        ),
+        title: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isOwnProfile ? 'Reseñas recibidas' : 'Reseñas',
+                style: GoogleFonts.hankenGrotesk(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Text(
+                  targetProfile == ReviewTargetProfile.store
+                      ? 'Tienda'
+                      : 'Taller / mecánico',
+                  key: const Key('reviews-target-profile'),
+                  style: AppTypography.meta),
+            ]),
       ),
       floatingActionButton: offerId != null
           ? FloatingActionButton.extended(
@@ -78,7 +99,8 @@ class ProviderReviewsPage extends ConsumerWidget {
         loading: () => const LoadingIndicator(),
         error: (error, stack) => ErrorView(
           message: error.toString(),
-          onRetry: () => ref.invalidate(reviewsProvider(targetId)),
+          onRetry: () => ref.invalidate(
+              reviewsProvider(ReviewTarget(targetId, targetProfile))),
         ),
         data: (paginated) {
           final reviews = paginated.items;
@@ -119,9 +141,12 @@ class ProviderReviewsPage extends ConsumerWidget {
             state: paginated,
             empty: empty,
             onLoadMore: () => ref
-                .read(paginatedReviewsProvider(targetId).notifier)
+                .read(paginatedReviewsProvider(
+                        ReviewTarget(targetId, targetProfile))
+                    .notifier)
                 .loadMore(),
-            onRefresh: () => ref.refresh(reviewsProvider(targetId).future),
+            onRefresh: () => ref.refresh(
+                reviewsProvider(ReviewTarget(targetId, targetProfile)).future),
             padding: EdgeInsets.fromLTRB(
                 24, 16, 24, 16 + MediaQuery.paddingOf(context).bottom),
             itemCount: reviews.length,

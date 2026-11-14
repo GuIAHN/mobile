@@ -1,3 +1,6 @@
+import 'package:guiautomotriz_mobile/core/domain/enums/service_type.dart';
+import 'package:guiautomotriz_mobile/features/chat/domain/entities/chat_thread.dart';
+import 'package:guiautomotriz_mobile/features/chat/presentation/widgets/_atoms/card_shell.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -93,6 +96,38 @@ void main() {
     debugNetworkImageHttpClientProvider = null;
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
+  });
+
+  photoTest(
+      'store request card loads the first request photo through the API host',
+      (tester) async {
+    final thread = ChatThread(
+        id: 'r',
+        title: 'Chevrolet C-20',
+        requestType: ServiceType.spareParts,
+        unreadCount: 0,
+        conversationCount: 1,
+        lastActivityAt: DateTime.utc(2026),
+        photoUrls: const [
+          '/uploads/requests/cover.jpg',
+          '/uploads/requests/second.jpg'
+        ],
+        hasOffer: true,
+        offerId: 'offer',
+        offerStatus: 'INQUIRY');
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Center(child: CardThumb(url: thread.coverPhotoUrl)))));
+    await settlePhotos(tester);
+    final expected = resolveMediaUrl('/uploads/requests/cover.jpg')!;
+    final images = tester.widgetList<Image>(find.byType(Image));
+    expect(
+        images.any((image) =>
+            image.image is NetworkImage &&
+            (image.image as NetworkImage).url == expected),
+        isTrue);
+    verify(() => imageClient.getUrl(Uri.parse(expected))).called(1);
+    expect(tester.takeException(), isNull);
   });
 
   photoTest('explains an empty gallery', (tester) async {

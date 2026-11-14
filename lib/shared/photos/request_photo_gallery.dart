@@ -5,51 +5,83 @@ import '../../core/theme/app_typography.dart';
 import 'request_photo_image.dart';
 
 class RequestPhotoGallery extends StatelessWidget {
-  const RequestPhotoGallery({super.key, required this.urls, this.onEdit});
+  const RequestPhotoGallery(
+      {super.key,
+      required this.urls,
+      this.onEdit,
+      this.showEditAction = false,
+      this.showTitle = true,
+      this.title = 'FOTOS DEL REPUESTO',
+      this.emptyMessage = 'Esta solicitud no tiene fotos adjuntas.'});
   final List<String> urls;
   final VoidCallback? onEdit;
+  final bool showEditAction;
+  final bool showTitle;
+  final String title;
+  final String emptyMessage;
+
+  static Future<void> showViewer(BuildContext context,
+      {required List<String> urls, int initialIndex = 0}) async {
+    if (urls.isEmpty) return;
+    await showDialog<void>(
+        context: context,
+        animationStyle: MediaQuery.disableAnimationsOf(context)
+            ? AnimationStyle.noAnimation
+            : null,
+        builder: (_) => _PhotoViewer(
+            urls: List.unmodifiable(urls),
+            initialIndex: initialIndex.clamp(0, urls.length - 1)));
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
       builder: (context, constraints) =>
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(
-                  child: Text('FOTOS DEL REPUESTO',
-                      style: AppTypography.overline
-                          .copyWith(color: AppColors.textPrimary))),
-              if (onEdit != null) ...[
-                const SizedBox(width: 8),
-                if (constraints.maxWidth >= 360 &&
-                    MediaQuery.textScalerOf(context).scale(13) <= 16)
-                  TextButton.icon(
-                    key: const Key('edit-request'),
-                    onPressed: onEdit,
-                    style: TextButton.styleFrom(
-                        foregroundColor: AppColors.primary,
-                        minimumSize: const Size(48, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        textStyle: AppTypography.label,
-                        shape: const StadiumBorder()),
-                    icon: const AppLineIcon(AppIcons.edit,
-                        size: AppIconSize.action),
-                    label: const Text('Editar solicitud'),
-                  )
-                else
-                  IconButton(
-                    key: const Key('edit-request'),
-                    tooltip: 'Editar solicitud',
-                    onPressed: onEdit,
-                    constraints:
-                        const BoxConstraints(minWidth: 48, minHeight: 48),
-                    icon: const AppLineIcon(AppIcons.edit,
-                        size: AppIconSize.action, color: AppColors.primary),
-                  ),
-              ],
-            ]),
-            const SizedBox(height: 12),
+            if (showTitle || showEditAction || onEdit != null)
+              Row(children: [
+                Expanded(
+                    child: showTitle
+                        ? Text(title,
+                            style: AppTypography.overline
+                                .copyWith(color: AppColors.textPrimary))
+                        : const SizedBox.shrink()),
+                if (showEditAction || onEdit != null) ...[
+                  const SizedBox(width: 8),
+                  if (constraints.maxWidth >= 360 &&
+                      MediaQuery.textScalerOf(context).scale(13) <= 16)
+                    TextButton.icon(
+                      key: const Key('edit-request'),
+                      onPressed: onEdit,
+                      style: TextButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          disabledForegroundColor: AppColors.textDisabled,
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          textStyle: AppTypography.label,
+                          shape: const StadiumBorder()),
+                      icon: const AppLineIcon(AppIcons.edit,
+                          size: AppIconSize.action),
+                      label: const Text('Editar solicitud'),
+                    )
+                  else
+                    IconButton(
+                      key: const Key('edit-request'),
+                      tooltip: 'Editar solicitud',
+                      onPressed: onEdit,
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
+                      icon: AppLineIcon(AppIcons.edit,
+                          size: AppIconSize.action,
+                          color: onEdit == null
+                              ? AppColors.textDisabled
+                              : AppColors.primary),
+                    ),
+                ],
+              ]),
+            if (showTitle || showEditAction || onEdit != null)
+              const SizedBox(height: 12),
             if (urls.isEmpty)
-              Text('Esta solicitud no tiene fotos adjuntas.',
+              Text(emptyMessage,
                   style: AppTypography.bodySm
                       .copyWith(color: AppColors.textPrimary))
             else
@@ -73,15 +105,8 @@ class RequestPhotoGallery extends StatelessWidget {
                               borderRadius: BorderRadius.circular(14),
                               clipBehavior: Clip.antiAlias,
                               child: InkWell(
-                                  onTap: () => showDialog<void>(
-                                      context: context,
-                                      animationStyle:
-                                          MediaQuery.disableAnimationsOf(
-                                                  context)
-                                              ? AnimationStyle.noAnimation
-                                              : null,
-                                      builder: (_) => _PhotoViewer(
-                                          urls: urls, initialIndex: index)),
+                                  onTap: () => showViewer(context,
+                                      urls: urls, initialIndex: index),
                                   child: ExcludeSemantics(
                                       child: RequestPhotoImage(
                                           url: urls[index],

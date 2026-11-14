@@ -6,7 +6,7 @@ App móvil en **Flutter** que consume una **API REST externa** (NestJS + Postgre
 
 > ⚠️ Esta app **NO contiene lógica de servidor ni base de datos**.
 > Solo hace solicitudes HTTP a la API, gestiona estado y renderiza la UI.
-> Toda la persistencia real vive en el backend; aquí solo se almacena el token (JWT) de forma segura.
+> Toda la persistencia real vive en el backend; aquí se almacenan las credenciales de forma segura y preferencias locales aisladas por cuenta, como el vendedor de este teléfono. Estas preferencias no sustituyen datos del servidor.
 
 ## Stack
 
@@ -93,10 +93,46 @@ lib/
 
 ## Composición entre features
 
+### Fronteras globales verificadas
+
+La composición de las pestañas principales vive en
+`core/composition/app_home_shell.dart`; la página de cuenta que reúne datos de
+auth, garage, reputación y configuración del proveedor vive en
+`core/composition/account_profile_page.dart`. Estos archivos son puntos de
+composición de la app, no implementaciones de datos ni casos de uso.
+
+Los widgets de selección de vehículos y sus consultas reutilizadas están en
+`shared/vehicles/`; los catálogos comunes de registro y búsqueda están en
+`shared/catalog/`. Las entidades compartidas `User`, `AccountProfiles`,
+`CarModel`, `PendingReview` y `Promo` viven en `core/domain/entities/`.
+Los archivos conservados en ubicaciones anteriores solo mantienen compatibilidad
+de importación con la implementación canónica; no duplican estado ni lógica.
+
+Los bindings de infraestructura están en `core/di/`. Presentación consume casos
+de uso y contratos de sesión (`AccountStorage`, `SessionLifecycle`,
+`AccountActions`), sin importar clientes de red ni plugins de persistencia.
+Las operaciones de memoria local pasan por sus casos de uso. Las lecturas de
+sesión compartidas se componen con auth en la raíz y conservan la misma cuenta.
+
+Las features emiten intenciones tipadas mediante `shared/refresh/` para recargar
+datos de otra capacidad. `AppDataRefreshIntegration`, instalado dentro del
+`ProfileDataScope`, vincula esas intenciones con los providers concretos.
+No consulta APIs al instalarse, no mezcla perfiles y agrupa cada refresco para
+evitar repetir invalidaciones. Una feature no invalida providers de otra.
+
+`test/architecture/project_boundaries_test.dart` comprueba todas las features y
+módulos compartidos sin listas de excepciones. Junto con la prueba transitiva
+de dominio, impide imports cruzados, infraestructura en presentación, acceso
+directo a repositorios y referencias internas inexistentes. El inventario se
+regenera con `python3 tool/audit_architecture.py --check`; devuelve error si
+reaparece un hallazgo.
+
 Cuando una pantalla integra capacidades de otra feature, depende de un contrato
 en `shared/`; no importa sus widgets, providers o repositorios directamente.
 El contrato compartido tampoco importa features. La composición concreta se
-realiza en la raíz de navegación (`core/router/app_router.dart`).
+realiza en la raíz de la aplicación y de navegación (`app.dart`,
+`core/composition/` y `core/router/app_router.dart`). Los bindings de
+infraestructura compartida se declaran en `core/di/`.
 
 En el detalle de proveedores, `home` usa `ProviderFeedbackScope`, definido en
 `shared/provider_feedback/`. El router instala `ProviderFeedbackIntegration`,
@@ -105,6 +141,72 @@ registrar contacto. El registro sigue `Provider → UseCase → Repository`.
 
 La prueba `test/architecture/provider_detail_boundaries_test.dart` protege este
 límite y evita esconder una dependencia entre features dentro del contrato.
+
+### Alta y cambio de perfiles
+
+El alta usa `ProfileCreationController → CreateSecondProfileUseCase →
+ProfilesRepository → ProfilesRepositoryImpl → ProfilesRemoteDataSource`.
+El caso de uso valida el borrador y consulta los perfiles antes de crear para
+recuperar reintentos ambiguos sin duplicar el alta. Crear no cambia el perfil
+activo; la transición explícita usa sus propios casos de uso y conserva la
+coordinación de credenciales y aislamiento de datos.
+
+El formulario consume `shared/profile_setup/ProfileSetupScope`. La raíz instala
+`ProfileSetupIntegration` para componer los selectores de catálogos y marcas.
+Los selectores compartidos usan `CatalogSelectionScope` y las entidades comunes
+`Brand`, `Category` y `CategoryNode` de `core/domain/entities`. La raíz provee
+las capacidades de forma diferida; instalar el scope no inicia consultas.
+Los bindings de auth y chat viven en `core/di`, con exports compatibles desde
+sus providers de presentación. Las consultas de chat pasan por casos de uso.
+El contrato compartido no importa features. La navegación de notificaciones
+entre perfiles se coordina en `core/notifications/`; la consulta de conversación
+pasa por un caso de uso de chat y su repositorio.
+
+Las cargas de fotos de solicitudes y ofertas comparten contratos y casos de uso
+en `shared/photos/domain/`, implementaciones en `shared/photos/data/` y adaptadores
+de estado en `shared/photos/presentation/`. Los widgets reciben una operación de
+carga mediante Provider; no acceden al cliente HTTP.
+
+`test/architecture/profile_flow_boundaries_test.dart` protege los límites del
+flujo nuevo. Estas pruebas tienen un alcance explícito: no certifican que todos
+los componentes anteriores del repositorio cumplan las reglas.
+
+### Reseñas de perfiles de una cuenta
+
+`ReviewTarget` identifica el usuario receptor y `ReviewTargetProfile`, sin
+inferir el perfil de reputación a partir del rol del visitante. Los contratos
+compartidos y las rutas conservan ese objetivo. Listas, paginación y valoración
+propia usan claves con el perfil, además de la compra cuando corresponde.
+Las lecturas pasan por `GetReviewsUseCase` / `GetMyReviewUseCase`, repositorio y
+datasource; los bindings de reseñas están en `core/di/review_dependencies.dart`.
+El datasource envía los filtros admitidos por el backend. Crear una valoración
+conserva la identidad de compra o proveedor y las validaciones del servidor.
+
+### Vendedores internos de tienda
+
+`store_sellers` mantiene entidades, casos de uso, repositorio, datasources y
+presentación separados. La identidad compartida `StoreSeller` y su modelo viven
+en `core/` porque también forman parte de `myOffer` y del historial de ventas.
+Los bindings de infraestructura están en `core/di/store_sellers_dependencies.dart`.
+
+Auth y chat consumen `StoreSellersScope` en `shared/`; la raíz instala los widgets
+con `StoreSellersIntegration`. Las features no se importan entre sí en este flujo.
+La selección local sigue `Provider → SelectedSellerUseCase → Repository →
+SellerSelectionLocalDataSource → SecureStorage`, con clave por cuenta y tienda.
+Solo se resuelve con tienda activa, aprobada y cuenta activa. Logout elimina
+estas preferencias; cambiar a Taller las deja inactivas y conserva la elección
+de Tienda. Una selección tardía no se guarda después de cambiar de contexto.
+
+`CreateQuoteUseCase` depende del puerto compartido `OfferSellerSelection`,
+resuelto en la raíz. Añade el vendedor al crear la consulta INQUIRY; editar una
+cotización no cambia esa asignación. Un rechazo por vendedor no disponible
+limpia la preferencia correspondiente y devuelve el error sin repetir el POST.
+La reasignación explícita pasa por `AssignOfferSellerUseCase`; el servidor
+controla el bloqueo tras comprar y recibe `sellerId: null` para desasignar.
+Las vistas del consumidor no componen los controles de vendedor interno.
+
+`test/architecture/store_sellers_boundaries_test.dart` protege las capas y los
+contratos nuevos. Esto no modifica la deuda de arquitectura heredada.
 
 ---
 

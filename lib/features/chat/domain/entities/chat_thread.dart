@@ -1,3 +1,5 @@
+import '../../../../core/domain/entities/store_seller.dart';
+import 'quoted_request.dart';
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/domain/enums/service_type.dart';
@@ -15,6 +17,14 @@ class ChatThread extends Equatable {
   final String? clientId;
   final String? fotoUrl;
   final List<String> photoUrls;
+  final int contentVersion;
+  final DateTime? contentUpdatedAt;
+  final int? quotedRequestVersion;
+  final QuotedRequest? quotedRequest;
+  final bool requestChangedSinceQuote;
+  final bool? canEditQuote;
+  final StoreSeller? seller;
+  final bool canChangeSeller;
 
   // Extra details for the UI
   final String? details;
@@ -76,6 +86,14 @@ class ChatThread extends Equatable {
     this.clientId,
     this.fotoUrl,
     this.photoUrls = const [],
+    this.contentVersion = 1,
+    this.contentUpdatedAt,
+    this.quotedRequestVersion,
+    this.quotedRequest,
+    this.requestChangedSinceQuote = false,
+    this.canEditQuote,
+    this.seller,
+    this.canChangeSeller = false,
     this.details,
     this.partType,
     this.vehicleYear,
@@ -118,6 +136,27 @@ class ChatThread extends Equatable {
     this.lastMessage,
   });
 
+  String? get coverPhotoUrl => photoUrls.isNotEmpty ? photoUrls.first : fotoUrl;
+
+  bool isEditableAt(DateTime now) =>
+      isOpen &&
+      !isExpired &&
+      !soldByAnotherStore &&
+      (expiresAt == null || expiresAt!.isAfter(now)) &&
+      !const ['BOUGHT', 'DELIVERED', 'CANCELLED']
+          .contains(offerStatus?.toUpperCase());
+
+  /// Request content is frozen by an active or fulfilled purchase. A cancelled
+  /// purchase only permits editing if the API also reports the request OPEN.
+  bool canEditRequestAt(DateTime now,
+          {Iterable<String?> knownOfferStatuses = const []}) =>
+      isOpen &&
+      !isExpired &&
+      !soldByAnotherStore &&
+      (expiresAt == null || expiresAt!.isAfter(now)) &&
+      ![offerStatus, ...knownOfferStatuses].any((status) =>
+          const ['BOUGHT', 'DELIVERED'].contains(status?.toUpperCase()));
+
   /// Una consulta ya abrió una conversación, pero todavía no constituye una
   /// cotización. Se toleran las tres señales que el API ha usado para este
   /// estado para evitar que la UI la presente como una oferta enviada.
@@ -133,6 +172,8 @@ class ChatThread extends Equatable {
 
   @override
   List<Object?> get props => [
+        seller,
+        canChangeSeller,
         id,
         title,
         requestType,
@@ -145,6 +186,12 @@ class ChatThread extends Equatable {
         clientId,
         fotoUrl,
         photoUrls,
+        contentVersion,
+        contentUpdatedAt,
+        quotedRequestVersion,
+        quotedRequest,
+        requestChangedSinceQuote,
+        canEditQuote,
         details,
         partType,
         vehicleYear,

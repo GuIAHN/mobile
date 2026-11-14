@@ -1,3 +1,4 @@
+import '../../core/error/failures.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -12,13 +13,21 @@ class RequestPhotoDraft {
 /// Keeps successful uploads on retries and prevents publishing a partial set.
 class RequestPhotosController extends ChangeNotifier {
   RequestPhotosController(this.upload,
-      {Iterable<String> initialUrls = const []})
+      {Iterable<String> initialUrls = const [], this.keepRemovedPhotos = false})
       : _photos =
-            initialUrls.map((url) => RequestPhotoDraft(url: url)).toList();
+            initialUrls.map((url) => RequestPhotoDraft(url: url)).toList() {
+    _knownPhotos.addAll(_photos);
+  }
 
   final Future<String> Function(String path) upload;
   final List<RequestPhotoDraft> _photos;
+  final bool keepRemovedPhotos;
+  final List<RequestPhotoDraft> _knownPhotos = [];
   bool _disposed = false;
+
+  List<RequestPhotoDraft> get removedPhotos => keepRemovedPhotos
+      ? List.unmodifiable(_knownPhotos.where((p) => !_photos.contains(p)))
+      : const [];
 
   List<RequestPhotoDraft> get photos => List.unmodifiable(_photos);
   bool get canAdd => _photos.length < 5;
@@ -34,6 +43,7 @@ class RequestPhotosController extends ChangeNotifier {
     if (!canAdd || _disposed) return;
     final photo = RequestPhotoDraft(file: file);
     _photos.add(photo);
+    if (keepRemovedPhotos) _knownPhotos.add(photo);
     await retry(photo);
   }
 
@@ -70,8 +80,11 @@ class RequestPhotosController extends ChangeNotifier {
         return;
       }
       photo.url = await upload(file.path);
-    } catch (_) {
-      photo.error = 'No se pudo cargar la foto. Reintenta o elimínala.';
+    } catch (error) {
+      final failure = error is Failure ? error : const UnexpectedFailure();
+      photo.error = failure is UploadRateLimitedFailure
+          ? failure.message
+          : 'No se pudo cargar la foto. Reintenta o elimínala.';
     } finally {
       photo.uploading = false;
       _notify();
@@ -79,7 +92,22 @@ class RequestPhotosController extends ChangeNotifier {
   }
 
   void remove(RequestPhotoDraft photo) {
-    _photos.remove(photo);
+    if (_disposed || !_photos.remove(photo)) return;
+    _notify();
+  }
+
+  /// Reuses the draft and URL, including its original cover/order, without upload.
+  void restore(RequestPhotoDraft photo) {
+    if (_disposed ||
+        !keepRemovedPhotos ||
+        !canAdd ||
+        !_knownPhotos.contains(photo) ||
+        _photos.contains(photo)) {
+      return;
+    }
+    final index = _knownPhotos.indexOf(photo);
+    final next = _photos.indexWhere((p) => _knownPhotos.indexOf(p) > index);
+    _photos.insert(next < 0 ? _photos.length : next, photo);
     _notify();
   }
 

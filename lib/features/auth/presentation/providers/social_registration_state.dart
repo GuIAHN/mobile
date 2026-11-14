@@ -14,7 +14,8 @@ class SocialRegistrationData {
   });
 }
 
-class SocialRegistrationNotifier extends StateNotifier<SocialRegistrationData?> {
+class SocialRegistrationNotifier
+    extends StateNotifier<SocialRegistrationData?> {
   SocialRegistrationNotifier() : super(null);
 
   void setData({
@@ -37,6 +38,7 @@ class SocialRegistrationNotifier extends StateNotifier<SocialRegistrationData?> 
 }
 
 final socialRegistrationProvider =
-    StateNotifierProvider<SocialRegistrationNotifier, SocialRegistrationData?>((ref) {
+    StateNotifierProvider<SocialRegistrationNotifier, SocialRegistrationData?>(
+        (ref) {
   return SocialRegistrationNotifier();
 });

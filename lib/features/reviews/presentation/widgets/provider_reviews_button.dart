@@ -1,3 +1,4 @@
+import '../../../../core/domain/enums/review_target_profile.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -10,10 +11,12 @@ import '../../../../core/theme/app_typography.dart';
 /// Acceso público a las reseñas recibidas por un mecánico o taller.
 class ProviderReviewsButton extends StatelessWidget {
   final String targetId;
+  final ReviewTargetProfile targetProfile;
 
   const ProviderReviewsButton({
     super.key,
     required this.targetId,
+    this.targetProfile = ReviewTargetProfile.mechanic,
   });
 
   @override
@@ -24,7 +27,7 @@ class ProviderReviewsButton extends StatelessWidget {
       child: OutlinedButton(
         key: const Key('open-provider-reviews'),
         onPressed: () => context.push(
-          RouteNames.providerReviewsPath(targetId),
+          RouteNames.providerReviewsPath(targetId, profile: targetProfile),
         ),
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(double.infinity, AppSpacing.buttonHeightLg),

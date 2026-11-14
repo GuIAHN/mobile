@@ -111,8 +111,7 @@ void main() {
     expect(repository.requestedPages, [1, 2]);
   });
 
-  test('successful markRead keeps the item until the page refreshes',
-      () async {
+  test('successful markRead keeps the item until the page refreshes', () async {
     var invalidations = 0;
     final repository = _FakeNotificationsRepository()
       ..unreadResults.add(Right([_fixture(1)]));

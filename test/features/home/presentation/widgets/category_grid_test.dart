@@ -16,10 +16,10 @@ import 'package:guiautomotriz_mobile/core/theme/app_spacing.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/providers/home_providers.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/widgets/navigation/category_grid.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/widgets/spare_part_wizard/spare_part_wizard_page.dart';
-import 'package:guiautomotriz_mobile/features/reviews/domain/entities/pending_review.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/pending_review.dart';
 import 'package:guiautomotriz_mobile/features/reviews/presentation/providers/reviews_providers.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/domain/entities/user_car.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/presentation/providers/vehicle_providers.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/user_car.dart';
+import 'package:guiautomotriz_mobile/shared/vehicles/presentation/providers/vehicle_providers.dart';
 
 void main() {
   const actionLabels = <String>[

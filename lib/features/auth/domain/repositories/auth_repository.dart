@@ -1,6 +1,6 @@
 import 'package:dartz/dartz.dart';
 import '../../../../core/error/failures.dart';
-import '../entities/user.dart';
+import '../../../../core/domain/entities/user.dart';
 import '../entities/store_coverage_config.dart';
 
 /// Authentication repository contract (pure domain).

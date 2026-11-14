@@ -78,6 +78,52 @@ void main() {
     verify(() => getDetail('request-1', role: UserRole.store)).called(1);
   });
 
+  for (final type in ['offer.request_changed', 'offer.updated']) {
+    test('$type invalidates the request detail in foreground and on a push tap',
+        () async {
+      final socket = _MockSocketService();
+      final usecase = _MockGetRequestDetailUseCase();
+      final notifications = StreamController<Map<String, dynamic>>.broadcast();
+      addTearDown(notifications.close);
+      when(() => socket.onSearchMatched)
+          .thenAnswer((_) => const Stream.empty());
+      when(() => socket.onOfferUpdated).thenAnswer((_) => const Stream.empty());
+      when(() => socket.onReconnect).thenAnswer((_) => const Stream.empty());
+      when(() => socket.onNotification).thenAnswer((_) => notifications.stream);
+      var reads = 0;
+      when(() => usecase('request', role: UserRole.store))
+          .thenAnswer((_) async {
+        reads++;
+        return Right(ChatThread(
+            id: 'request',
+            title: 'Repuesto',
+            requestType: ServiceType.spareParts,
+            unreadCount: 0,
+            conversationCount: 1,
+            lastActivityAt: DateTime.utc(2026),
+            contentVersion: reads));
+      });
+      final container = ProviderContainer(overrides: [
+        socketServiceProvider.overrideWithValue(socket),
+        getRequestDetailUseCaseProvider.overrideWithValue(usecase)
+      ]);
+      addTearDown(container.dispose);
+      final provider =
+          requestDetailProvider((requestId: 'request', role: UserRole.store));
+      final subscription = container.listen(provider, (_, __) {});
+      addTearDown(subscription.close);
+      expect((await container.read(provider.future))!.contentVersion, 1);
+      notifications.add({
+        'tipo': type,
+        'data': {'searchRequestId': 'request'}
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect((await container.read(provider.future))!.contentVersion, 2);
+      container.read(refreshOfferNotificationProvider)(type);
+      expect((await container.read(provider.future))!.contentVersion, 3);
+    });
+  }
+
   test('hides a delivered chat when its review was handled locally', () async {
     ChatConversation conversation({
       required String id,

@@ -31,6 +31,7 @@ class NotificationNotifier extends StateNotifier<List<NotificationModel>> {
     Duration? duration,
     bool isDismissible = true,
     String? sourceId,
+    String? targetProfile,
     String? destinationPath,
   }) {
     final notification = NotificationModel.create(
@@ -40,6 +41,7 @@ class NotificationNotifier extends StateNotifier<List<NotificationModel>> {
       duration: duration,
       isDismissible: isDismissible,
       sourceId: sourceId,
+      targetProfile: targetProfile,
       destinationPath: destinationPath,
     );
 

@@ -1,3 +1,4 @@
+import '../../../../core/di/session_dependencies.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,10 +9,9 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/extensions.dart';
 import '../../../../shared/widgets/registration_page_chrome.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/register_vehicles_provider.dart';
-import '../providers/vehicle_providers.dart';
-import '../widgets/vehicle_selection_modal.dart';
+import '../../../../shared/vehicles/presentation/providers/vehicle_providers.dart';
+import '../../../../shared/vehicles/presentation/widgets/vehicle_selection_modal.dart';
 
 class RegisterVehiclesPage extends ConsumerStatefulWidget {
   const RegisterVehiclesPage({super.key});
@@ -36,10 +36,10 @@ class _RegisterVehiclesPageState extends ConsumerState<RegisterVehiclesPage> {
       _isSaving = true;
     });
 
-    final repository = ref.read(vehicleRepositoryProvider);
+    final addCar = ref.read(addCarToGarageUseCaseProvider);
 
     for (final v in vehiculos) {
-      final result = await repository.addCarToGarage(
+      final result = await addCar(
         modelId: v.modelId,
         year: v.year,
         motor: v.motor,
@@ -61,7 +61,7 @@ class _RegisterVehiclesPageState extends ConsumerState<RegisterVehiclesPage> {
       _isSaving = false;
     });
 
-    ref.read(authProvider.notifier).logout().then((_) {
+    ref.read(accountActionsProvider).logout().then((_) {
       if (!mounted) return;
       ref.read(registerVehiclesProvider.notifier).clear();
       context.showSnackBar(

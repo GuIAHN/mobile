@@ -1,3 +1,4 @@
+import 'package:guiautomotriz_mobile/core/domain/enums/review_target_profile.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guiautomotriz_mobile/core/network/dio_client.dart';
@@ -11,7 +12,7 @@ void main() {
       () async {
     final client = _MockDioClient();
     when(() => client.get('/users/target/reviews',
-            queryParameters: {'page': 2, 'limit': 5}))
+            queryParameters: {'page': 2, 'limit': 5, 'profile': 'MECHANIC'}))
         .thenAnswer((_) async => Response(
                 requestOptions: RequestOptions(path: '/users/target/reviews'),
                 data: {
@@ -26,8 +27,11 @@ void main() {
                   'limit': 5,
                   'total': 13
                 }));
-    final result = await ReviewsRemoteDataSource(client)
-        .getReviewsByTarget('target', page: 2, limit: 5);
+    final result = await ReviewsRemoteDataSource(client).getReviewsByTarget(
+        'target',
+        page: 2,
+        limit: 5,
+        profile: ReviewTargetProfile.mechanic);
     expect(result.page, 2);
     expect(result.pageSize, 5);
     expect(result.total, 13);
@@ -191,7 +195,8 @@ void main() {
 
   test('maps the current editable review', () async {
     final client = _MockDioClient();
-    when(() => client.get('/reviews/mine/store-user-1')).thenAnswer(
+    when(() => client.get('/reviews/mine/store-user-1',
+        queryParameters: {'profile': 'STORE'})).thenAnswer(
       (_) async => Response(
         requestOptions: RequestOptions(path: '/reviews/mine/store-user-1'),
         data: {
@@ -206,8 +211,8 @@ void main() {
       ),
     );
 
-    final status =
-        await ReviewsRemoteDataSource(client).getMyReview('store-user-1');
+    final status = await ReviewsRemoteDataSource(client)
+        .getMyReview('store-user-1', profile: ReviewTargetProfile.store);
 
     expect(status.hasReviewed, isTrue);
     expect(status.review?.id, 'review-1');
@@ -217,17 +222,20 @@ void main() {
   test('queries the review of a specific purchase at the same store', () async {
     final client = _MockDioClient();
     when(() => client.get('/reviews/mine/store-user-1',
-        queryParameters: {'offerId': 'offer-2'})).thenAnswer(
+            queryParameters: {'offerId': 'offer-2', 'profile': 'STORE'}))
+        .thenAnswer(
       (_) async => Response(
         requestOptions: RequestOptions(path: '/reviews/mine/store-user-1'),
         data: {'hasReviewed': false, 'review': null},
       ),
     );
-    final status = await ReviewsRemoteDataSource(client)
-        .getMyReview('store-user-1', offerId: 'offer-2');
+    final status = await ReviewsRemoteDataSource(client).getMyReview(
+        'store-user-1',
+        offerId: 'offer-2',
+        profile: ReviewTargetProfile.store);
     expect(status.hasReviewed, isFalse);
     verify(() => client.get('/reviews/mine/store-user-1',
-        queryParameters: {'offerId': 'offer-2'})).called(1);
+        queryParameters: {'offerId': 'offer-2', 'profile': 'STORE'})).called(1);
   });
 
   test('rejects missing or mixed review identities before sending', () async {

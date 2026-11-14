@@ -7,7 +7,7 @@ import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/domain/entities/user_car.dart';
-import '../../../vehicles/presentation/widgets/garage_vehicle_selector_sheet.dart';
+import '../../../../shared/vehicles/presentation/widgets/garage_vehicle_selector_sheet.dart';
 import '../providers/home_providers.dart';
 
 /// Contexto vehicular opcional para las listas de talleres y mecánicos.

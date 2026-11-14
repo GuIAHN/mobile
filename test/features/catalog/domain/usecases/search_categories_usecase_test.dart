@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:guiautomotriz_mobile/features/catalog/domain/entities/category_node.dart';
-import 'package:guiautomotriz_mobile/features/catalog/domain/usecases/search_categories_usecase.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/domain/entities/category_node.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/domain/usecases/search_categories_usecase.dart';
 
 void main() {
   late SearchCategoriesUseCase useCase;

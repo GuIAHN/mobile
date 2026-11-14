@@ -1,26 +1,15 @@
+import '../../../../core/di/session_dependencies.dart';
+import '../../../../core/di/reports_dependencies.dart';
+export '../../../../core/di/reports_dependencies.dart';
+import '../../../../core/session/profile_generation_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../core/services/socket_service.dart';
 import '../../../../core/providers/cache_for.dart';
 import '../../../../core/session/session_generation_provider.dart';
 
-import '../../../../core/network/dio_client.dart';
-import '../../data/datasources/reports_remote_datasource.dart';
-import '../../data/repositories/reports_repository_impl.dart';
 import '../../domain/entities/store_dashboard.dart';
-import '../../domain/repositories/reports_repository.dart';
 
 // --- Data Source & Repository Providers ---
-final reportsRemoteDataSourceProvider =
-    Provider<ReportsRemoteDataSource>((ref) {
-  final dioClient = ref.watch(dioClientProvider);
-  return ReportsRemoteDataSourceImpl(dioClient);
-});
-
-final reportsRepositoryProvider = Provider<ReportsRepository>((ref) {
-  final dataSource = ref.watch(reportsRemoteDataSourceProvider);
-  return ReportsRepositoryImpl(dataSource);
-});
 
 // --- State Providers ---
 
@@ -69,7 +58,7 @@ final dashboardFilterProvider =
     StateNotifierProvider<DashboardFilterNotifier, DashboardFilter>((ref) {
   ref.watch(sessionGenerationProvider);
   return DashboardFilterNotifier();
-});
+}, dependencies: [profileGenerationProvider, sessionGenerationProvider]);
 
 /// Alias temporal para los consumidores existentes del dashboard de tienda.
 final storeDashboardFilterProvider = dashboardFilterProvider;
@@ -89,6 +78,8 @@ void _listenForDashboardRefresh(Ref ref) {
       'offer.bought',
       'offer.delivered',
       'offer.cancelled',
+      'offer.updated',
+      'store.sellers_changed',
       'search.declined',
     }.contains(event['tipo'])) {
       ref.invalidateSelf();
@@ -107,10 +98,10 @@ void _listenForDashboardRefresh(Ref ref) {
 final storeDashboardProvider =
     FutureProvider.autoDispose<DashboardResponse>((ref) async {
   ref.cacheFor(const Duration(minutes: 1));
-  final repository = ref.watch(reportsRepositoryProvider);
+
   final filter = ref.watch(dashboardFilterProvider);
   final userIdentity = ref.watch(
-    authProvider.select((state) => (state.user?.id, state.user?.role)),
+    sessionStateProvider.select((state) => (state.user?.id, state.user?.role)),
   );
   if (userIdentity.$1 == null || userIdentity.$2?.isStore != true) {
     throw Exception('Dashboard de tienda no autorizado');
@@ -120,27 +111,42 @@ final storeDashboardProvider =
 
   final from = _formatDate(filter.from);
   final to = _formatDate(filter.to);
-  return repository.getStoreDashboard(from: from, to: to);
-});
+  return ref.watch(getStoreDashboardUseCaseProvider)(from: from, to: to);
+}, dependencies: [
+  profileGenerationProvider,
+  sessionStateProvider,
+  dashboardFilterProvider,
+  getStoreDashboardUseCaseProvider,
+  getProviderDashboardUseCaseProvider,
+  getStoreResponseStatusUseCaseProvider,
+  sessionGenerationProvider
+]);
 
 final storeResponseStatusProvider =
     FutureProvider.autoDispose<StoreResponseStatus>((ref) async {
   final userIdentity = ref.watch(
-    authProvider.select((state) => (state.user?.id, state.user?.role)),
+    sessionStateProvider.select((state) => (state.user?.id, state.user?.role)),
   );
   if (userIdentity.$1 == null || userIdentity.$2?.isStore != true) {
     throw Exception('Diagnóstico de tienda no autorizado');
   }
-  return ref.watch(reportsRepositoryProvider).getStoreResponseStatus();
-});
+  return ref.watch(getStoreResponseStatusUseCaseProvider)();
+}, dependencies: [
+  profileGenerationProvider,
+  sessionStateProvider,
+  getStoreDashboardUseCaseProvider,
+  getProviderDashboardUseCaseProvider,
+  getStoreResponseStatusUseCaseProvider,
+  sessionGenerationProvider
+]);
 
 final providerDashboardProvider =
     FutureProvider.autoDispose<DashboardResponse>((ref) async {
   ref.cacheFor(const Duration(minutes: 1));
-  final repository = ref.watch(reportsRepositoryProvider);
+
   final filter = ref.watch(dashboardFilterProvider);
   final userIdentity = ref.watch(
-    authProvider.select((state) => (state.user?.id, state.user?.role)),
+    sessionStateProvider.select((state) => (state.user?.id, state.user?.role)),
   );
   final role = userIdentity.$2;
   if (userIdentity.$1 == null ||
@@ -150,8 +156,16 @@ final providerDashboardProvider =
 
   _listenForDashboardRefresh(ref);
 
-  return repository.getProviderDashboard(
+  return ref.watch(getProviderDashboardUseCaseProvider)(
     from: _formatDate(filter.from),
     to: _formatDate(filter.to),
   );
-});
+}, dependencies: [
+  profileGenerationProvider,
+  sessionStateProvider,
+  dashboardFilterProvider,
+  getStoreDashboardUseCaseProvider,
+  getProviderDashboardUseCaseProvider,
+  getStoreResponseStatusUseCaseProvider,
+  sessionGenerationProvider
+]);

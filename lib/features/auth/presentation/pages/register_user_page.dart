@@ -13,7 +13,7 @@ import '../../../../shared/widgets/api_error_message.dart';
 import '../../../../shared/widgets/registration_page_chrome.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
 import '../providers/auth_provider.dart';
-import '../providers/auth_state.dart';
+import '../../../../core/session/auth_state.dart';
 import '../providers/social_registration_state.dart';
 import '../widgets/account_security_step.dart';
 import '../widgets/registration_step_feedback.dart';

@@ -1,15 +1,18 @@
 import '../../../../core/utils/quote_amounts.dart';
 import '../../../../core/utils/formatters.dart';
-import 'dart:io';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../shared/photos/presentation/photo_upload_providers.dart';
+import '../../../../core/error/failures.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/photos/request_photos_controller.dart';
+import '../../../../shared/photos/request_photos_editor.dart';
+import '../../domain/entities/chat_conversation.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_icons.dart';
-import '../../../../core/utils/extensions.dart';
-import '../../../../shared/widgets/image_source_selector_sheet.dart';
 
 /// Formatea el texto con separadores de miles mientras se escribe
 /// (`12500` → `12,500`), limitando a 8 dígitos.
@@ -60,53 +63,75 @@ class _DecimalFormatter extends TextInputFormatter {
 /// Hoja de cotización con entrada de monto limpia: número grande en naranja
 /// con símbolo `$`, sin fondo ni teclado propio (usa el teclado del sistema).
 ///
-/// Devuelve `{price, deliveryCost?, updateDeliveryCost, brand?, photoPath?}`.
+/// Devuelve solo los campos modificados. La carga y el guardado conservan el borrador.
 class QuoteInputDialog extends StatefulWidget {
   final String requestTitle;
   final int quantity;
   final ScrollController scrollController;
+  final ChatConversation? initialOffer;
+  final RequestPhotosController? photosController;
+  final Future<Failure?> Function(Map<String, dynamic>)? onSubmit;
+  final ValueChanged<bool>? onSavingChanged;
 
   const QuoteInputDialog({
     super.key,
     required this.requestTitle,
     this.quantity = 1,
     required this.scrollController,
+    this.initialOffer,
+    this.photosController,
+    this.onSubmit,
+    this.onSavingChanged,
   });
 
   static Future<Map<String, dynamic>?> show(
     BuildContext context,
     String title, {
     int quantity = 1,
-  }) {
+    ChatConversation? initialOffer,
+    RequestPhotosController? photosController,
+    Future<Failure?> Function(Map<String, dynamic>)? onSubmit,
+  }) async {
+    final busy = ValueNotifier(false);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      isDismissible: true,
-      enableDrag: true,
-      showDragHandle: false,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.5),
-      sheetAnimationStyle: AnimationStyle(
-        duration:
-            reduceMotion ? Duration.zero : const Duration(milliseconds: 280),
-        reverseDuration:
-            reduceMotion ? Duration.zero : const Duration(milliseconds: 180),
-      ),
-      builder: (context) => DraggableScrollableSheet(
-        expand: false,
-        minChildSize: 0.28,
-        initialChildSize: 0.92,
-        maxChildSize: 0.96,
-        shouldCloseOnMinExtent: true,
-        builder: (context, scrollController) => QuoteInputDialog(
-          requestTitle: title,
-          quantity: quantity,
-          scrollController: scrollController,
+    try {
+      return await showModalBottomSheet<Map<String, dynamic>>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        isDismissible: onSubmit == null,
+        enableDrag: onSubmit == null,
+        showDragHandle: false,
+        backgroundColor: Colors.transparent,
+        barrierColor: Colors.black.withValues(alpha: 0.5),
+        sheetAnimationStyle: AnimationStyle(
+          duration:
+              reduceMotion ? Duration.zero : const Duration(milliseconds: 280),
+          reverseDuration:
+              reduceMotion ? Duration.zero : const Duration(milliseconds: 180),
         ),
-      ),
-    );
+        builder: (context) => ValueListenableBuilder<bool>(
+            valueListenable: busy,
+            builder: (context, saving, _) => DraggableScrollableSheet(
+                  expand: false,
+                  minChildSize: 0.28,
+                  initialChildSize: 0.92,
+                  maxChildSize: 0.96,
+                  shouldCloseOnMinExtent: !saving,
+                  builder: (context, scrollController) => QuoteInputDialog(
+                    requestTitle: title,
+                    quantity: quantity,
+                    scrollController: scrollController,
+                    initialOffer: initialOffer,
+                    photosController: photosController,
+                    onSubmit: onSubmit,
+                    onSavingChanged: (value) => busy.value = value,
+                  ),
+                )),
+      );
+    } finally {
+      busy.dispose();
+    }
   }
 
   @override
@@ -120,16 +145,45 @@ class _QuoteInputDialogState extends State<QuoteInputDialog> {
 
   final _priceFocus = FocusNode();
 
-  final ImagePicker _picker = ImagePicker();
-  String? _selectedImagePath;
+  final _messageController = TextEditingController();
+  late final RequestPhotosController _photos;
+  final _errorKey = GlobalKey();
+  bool _saving = false;
+  bool _locked = false;
   String? _errorMessage;
+  bool get _editing => widget.initialOffer?.hasFormalQuote == true;
+  double? get _initialUnitPrice =>
+      widget.initialOffer?.unitPrice ??
+      (widget.initialOffer?.price == null
+          ? null
+          : widget.initialOffer!.price! / widget.quantity);
+  String _amount(double? value) => value?.toStringAsFixed(2) ?? '';
+  void _changed() {
+    if (mounted) setState(() => _errorMessage = null);
+  }
 
   @override
   void initState() {
     super.initState();
-    // Actualiza el estado del botón al escribir.
-    _priceController.addListener(() => setState(() => _errorMessage = null));
-    _deliveryController.addListener(() => setState(() => _errorMessage = null));
+    _priceController.text = _amount(_initialUnitPrice);
+    _deliveryController.text = _amount(widget.initialOffer?.deliveryCost);
+    _brandController.text = widget.initialOffer?.spareBrand ?? '';
+    _messageController.text = widget.initialOffer?.offerMessage ?? '';
+    _photos = widget.photosController ??
+        RequestPhotosController(
+            (path) => ProviderScope.containerOf(context)
+                .read(offerPhotoUploadProvider)(path),
+            initialUrls: widget.initialOffer?.offerPhotos ?? const [],
+            keepRemovedPhotos: true);
+    for (final controller in [
+      _priceController,
+      _brandController,
+      _deliveryController,
+      _messageController
+    ]) {
+      controller.addListener(_changed);
+    }
+    _photos.addListener(_changed);
   }
 
   @override
@@ -138,6 +192,9 @@ class _QuoteInputDialogState extends State<QuoteInputDialog> {
     _brandController.dispose();
     _deliveryController.dispose();
     _priceFocus.dispose();
+    _messageController.dispose();
+    _photos.removeListener(_changed);
+    if (widget.photosController == null) _photos.dispose();
     super.dispose();
   }
 
@@ -147,231 +204,281 @@ class _QuoteInputDialogState extends State<QuoteInputDialog> {
     return double.tryParse(text);
   }
 
-  bool get _canSubmit {
-    final cents = QuoteAmounts.cents(_priceController.text);
-    return cents != null &&
-        cents > 0 &&
-        cents * widget.quantity <= QuoteAmounts.maxSubtotalCents;
+  Map<String, dynamic> get _changes {
+    final initial = widget.initialOffer;
+    final delivery = _value(_deliveryController);
+    final brand = _brandController.text.trim();
+    final message = _messageController.text.trim();
+    return {
+      if (!_editing ||
+          _value(_priceController) !=
+              double.tryParse(_amount(_initialUnitPrice)))
+        'unitPrice': _value(_priceController),
+      'updateDeliveryCost': !_editing || delivery != initial?.deliveryCost,
+      if (!_editing || delivery != initial?.deliveryCost)
+        'deliveryCost': delivery,
+      if (brand != (initial?.spareBrand ?? '').trim()) 'brand': brand,
+      if (message != (initial?.offerMessage ?? '').trim()) 'message': message,
+      if (_photos.ready &&
+          !listEquals(_photos.urls, initial?.offerPhotos ?? const <String>[]))
+        'sparePhotoUrls': _photos.urls,
+    };
   }
 
-  void _submit() {
-    setState(() => _errorMessage = null);
-    final brand = _brandController.text.trim();
+  // Confirming an unchanged amount is an explicit submit action, separate
+  // from saving photos/brand/note. Only price-bearing patches renew the quote.
+  bool get _confirmUnchangedPrice =>
+      _editing &&
+      widget.initialOffer?.requestChangedSinceQuote == true &&
+      !_changes.keys.any((key) => key != 'updateDeliveryCost') &&
+      _changes['updateDeliveryCost'] != true;
 
-    final price = _value(_priceController);
-    if (price == null || price <= 0) {
-      setState(() => _errorMessage = 'Ingresa un precio mayor a 0.');
+  Map<String, dynamic> get _patch => {
+        ..._changes,
+        if (_confirmUnchangedPrice) 'unitPrice': _value(_priceController),
+      };
+
+  bool get _canSubmit {
+    final cents = QuoteAmounts.cents(_priceController.text);
+    final note = _messageController.text.trim();
+    final validNote = note.length <= 280 &&
+        (note.isNotEmpty ||
+            (widget.initialOffer?.offerMessage ?? '').trim().isEmpty);
+    final delivery = _value(_deliveryController);
+    final hasChanges = !_editing ||
+        _patch.keys.any((key) => key != 'updateDeliveryCost') ||
+        _patch['updateDeliveryCost'] == true;
+    return !_saving &&
+        !_locked &&
+        _photos.ready &&
+        validNote &&
+        hasChanges &&
+        cents != null &&
+        cents > 0 &&
+        cents * widget.quantity <= QuoteAmounts.maxSubtotalCents &&
+        (_deliveryController.text.trim().isEmpty ||
+            (delivery != null &&
+                delivery.isFinite &&
+                delivery >= 0 &&
+                delivery <= 99999999.99));
+  }
+
+  Future<void> _submit() async {
+    if (!_canSubmit) return;
+    FocusScope.of(context).unfocus();
+    final patch = _patch;
+    if (widget.onSubmit == null) {
+      Navigator.pop(context, patch);
       return;
     }
-    if (!_canSubmit) {
-      setState(
-          () => _errorMessage = 'El subtotal supera el importe permitido.');
+    setState(() {
+      _saving = true;
+      _errorMessage = null;
+    });
+    widget.onSavingChanged?.call(true);
+    Failure? failure;
+    try {
+      failure = await widget.onSubmit!(patch);
+    } catch (_) {
+      failure = const UnexpectedFailure();
+    }
+    if (!mounted) return;
+    if (failure == null) {
+      if (!MediaQuery.disableAnimationsOf(context)) {
+        HapticFeedback.mediumImpact();
+      }
+      Navigator.pop(context, patch);
       return;
     }
-    final deliveryCost = _value(_deliveryController);
-    HapticFeedback.mediumImpact();
-    Navigator.pop(context, {
-      'unitPrice': price,
-      'updateDeliveryCost': true,
-      'deliveryCost': deliveryCost,
-      if (brand.isNotEmpty) 'brand': brand,
-      if (_selectedImagePath != null) 'photoPath': _selectedImagePath,
+    setState(() {
+      _saving = false;
+      _locked = failure!.code == 409;
+      _errorMessage = failure.message;
+    });
+    widget.onSavingChanged?.call(false);
+    if (failure is RequestPhotosUnavailableFailure) _photos.requireReupload();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _errorKey.currentContext != null) {
+        Scrollable.ensureVisible(_errorKey.currentContext!);
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          controller: widget.scrollController,
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(24, 10, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Semantics(
-                  label: 'Arrastra hacia abajo para cerrar la cotización',
-                  child: Container(
-                    key: const Key('quote-sheet-drag-handle'),
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 12),
-                    decoration: BoxDecoration(
-                      color: AppColors.grey300,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
-              ),
-
-              // Encabezado
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 48),
-                    child: Text(
-                      'Enviar oferta',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.hankenGrotesk(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: IconButton(
-                      key: const Key('close-quote-sheet'),
-                      tooltip: 'Cerrar cotización',
-                      onPressed: () => Navigator.pop(context),
-                      constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                      ),
-                      icon: const AppLineIcon(
-                        AppIcons.close,
-                        size: AppIconSize.action,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                widget.requestTitle,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.hankenGrotesk(
-                  fontSize: 13.5,
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 26),
-
-              Text('PRECIO POR UNIDAD',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.hankenGrotesk(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary)),
-              const SizedBox(height: 8),
-              // Monto: número grande naranja con $
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: _AmountField(
-                  controller: _priceController,
-                  focusNode: _priceFocus,
-                  autofocus: true,
-                  fontSize: 72,
-                ),
-              ),
-
-              const SizedBox(height: 16),
-              Text(
-                  '${widget.quantity} ${widget.quantity == 1 ? 'unidad' : 'unidades'} · Subtotal ${Formatters.currency(QuoteAmounts.subtotal(_priceController.text, widget.quantity))}',
-                  key: const Key('quote-quantity-subtotal'),
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.hankenGrotesk(
-                      fontSize: 16,
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w600)),
-              const SizedBox(height: 24),
-
-              _DeliverySection(
-                controller: _deliveryController,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                  'Total ${Formatters.currency(QuoteAmounts.total(QuoteAmounts.subtotal(_priceController.text, widget.quantity), _value(_deliveryController))!)}',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.hankenGrotesk(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary)),
-              const SizedBox(height: 20),
-
-              if (_errorMessage != null) ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.error_outline_rounded,
-                        size: 15, color: AppColors.error),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        _errorMessage!,
-                        style: GoogleFonts.hankenGrotesk(
-                          color: AppColors.errorInk,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
+    return PopScope(
+        canPop: !_saving,
+        child: Container(
+          decoration: const BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              controller: widget.scrollController,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(24, 10, 24, 24),
+              child: AbsorbPointer(
+                  absorbing: _saving,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Semantics(
+                          label:
+                              'Arrastra hacia abajo para cerrar la cotización',
+                          child: Container(
+                            key: const Key('quote-sheet-drag-handle'),
+                            width: 40,
+                            height: 4,
+                            margin: const EdgeInsets.only(bottom: 12),
+                            decoration: BoxDecoration(
+                              color: AppColors.grey300,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-              ],
 
-              const _ThinDivider(),
-              const SizedBox(height: 20),
+                      // Encabezado
+                      Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 48),
+                            child: Text(
+                              _editing ? 'Editar oferta' : 'Enviar oferta',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.hankenGrotesk(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: IconButton(
+                              key: const Key('close-quote-sheet'),
+                              tooltip: 'Cerrar cotización',
+                              onPressed:
+                                  _saving ? null : () => Navigator.pop(context),
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              icon: const AppLineIcon(
+                                AppIcons.close,
+                                size: AppIconSize.action,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        widget.requestTitle,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.hankenGrotesk(
+                          fontSize: 13.5,
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 26),
 
-              // Detalles opcionales
-              _OptionalDetails(
-                brandController: _brandController,
-                imagePath: _selectedImagePath,
-                onPickImage: _mostrarSelectorDeImagen,
-              ),
-              const SizedBox(height: 24),
+                      Text('PRECIO POR UNIDAD',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.hankenGrotesk(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary)),
+                      const SizedBox(height: 8),
+                      // Monto: número grande naranja con $
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: _AmountField(
+                          controller: _priceController,
+                          focusNode: _priceFocus,
+                          autofocus: !_editing,
+                          fontSize: 72,
+                        ),
+                      ),
 
-              // CTA
-              _SubmitButton(enabled: _canSubmit, onPressed: _submit),
-            ],
+                      const SizedBox(height: 16),
+                      Text(
+                          '${widget.quantity} ${widget.quantity == 1 ? 'unidad' : 'unidades'} · Subtotal ${Formatters.currency(QuoteAmounts.subtotal(_priceController.text, widget.quantity))}',
+                          key: const Key('quote-quantity-subtotal'),
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.hankenGrotesk(
+                              fontSize: 16,
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 24),
+
+                      if (widget.initialOffer == null ||
+                          widget.initialOffer!.hasDelivery)
+                        _DeliverySection(controller: _deliveryController)
+                      else
+                        Text('Retiro en tienda',
+                            textAlign: TextAlign.center,
+                            style: AppTypography.body),
+                      const SizedBox(height: 12),
+                      Text(
+                          'Total ${Formatters.currency(QuoteAmounts.total(QuoteAmounts.subtotal(_priceController.text, widget.quantity), _value(_deliveryController))!)}',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.hankenGrotesk(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary)),
+                      const SizedBox(height: 20),
+
+                      const _ThinDivider(),
+                      const SizedBox(height: 20),
+
+                      // Detalles opcionales
+                      _OptionalDetails(
+                        brandController: _brandController,
+                        messageController: _messageController,
+                        requireMessage:
+                            (widget.initialOffer?.offerMessage ?? '')
+                                .trim()
+                                .isNotEmpty,
+                      ),
+                      const SizedBox(height: 24),
+                      RequestPhotosEditor(controller: _photos),
+                      if (_errorMessage != null)
+                        Padding(
+                            key: _errorKey,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            child: Semantics(
+                                liveRegion: true,
+                                child: Text(_errorMessage!,
+                                    style: AppTypography.bodySm
+                                        .copyWith(color: AppColors.errorInk)))),
+                      const SizedBox(height: 24),
+                      _SubmitButton(
+                          enabled: _canSubmit,
+                          onPressed: _submit,
+                          label: _confirmUnchangedPrice
+                              ? 'CONFIRMAR PRECIO'
+                              : _editing
+                                  ? 'GUARDAR CAMBIOS'
+                                  : 'ENVIAR OFERTA',
+                          isSaving: _saving),
+                    ],
+                  )),
+            ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _pickImage(ImageSource source) async {
-    try {
-      final XFile? pickedFile = await _picker.pickImage(
-        source: source,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 85,
-      );
-      if (pickedFile != null) {
-        setState(() => _selectedImagePath = pickedFile.path);
-      }
-    } catch (e) {
-      if (mounted) {
-        context.showSnackBar(
-          'Error al seleccionar imagen: $e',
-          isError: true,
-        );
-      }
-    }
-  }
-
-  void _mostrarSelectorDeImagen() async {
-    final source = await ImageSourceSelectorSheet.show(context);
-    if (source != null) _pickImage(source);
+        ));
   }
 }
 
@@ -563,119 +670,53 @@ class _DeliverySection extends StatelessWidget {
 }
 
 class _OptionalDetails extends StatelessWidget {
+  const _OptionalDetails(
+      {required this.brandController,
+      required this.messageController,
+      this.requireMessage = false});
   final TextEditingController brandController;
-  final String? imagePath;
-  final VoidCallback onPickImage;
-
-  const _OptionalDetails({
-    required this.brandController,
-    required this.imagePath,
-    required this.onPickImage,
-  });
-
+  final TextEditingController messageController;
+  final bool requireMessage;
+  InputDecoration _decoration(String hint) => InputDecoration(
+      hintText: hint,
+      filled: true,
+      fillColor: AppColors.surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.border)));
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _label('MARCA DEL REPUESTO (OPCIONAL)'),
+  Widget build(BuildContext context) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('MARCA DEL REPUESTO (OPCIONAL)', style: AppTypography.overline),
         const SizedBox(height: 8),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: TextField(
+        TextField(
+            key: const Key('quote-brand'),
             controller: brandController,
             textCapitalization: TextCapitalization.words,
-            style: GoogleFonts.hankenGrotesk(
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              hintText: 'Ej. Bosch, Toyota, etc.',
-              hintStyle: GoogleFonts.hankenGrotesk(
-                color: AppColors.textDisabled,
-                fontWeight: FontWeight.w400,
-              ),
-              prefixIcon: const Icon(Icons.branding_watermark_outlined,
-                  color: AppColors.textSecondary, size: 20),
-            ),
-          ),
-        ),
+            style: AppTypography.body,
+            decoration: _decoration('Ej. Bosch, Toyota, etc.')),
         const SizedBox(height: 18),
-        _label('FOTO DEL REPUESTO (OPCIONAL)'),
+        Text(
+            requireMessage
+                ? 'NOTA PARA EL CLIENTE'
+                : 'NOTA PARA EL CLIENTE (OPCIONAL)',
+            style: AppTypography.overline),
         const SizedBox(height: 8),
-        GestureDetector(
-          onTap: onPickImage,
-          child: Container(
-            height: imagePath != null ? 100 : null,
-            constraints: const BoxConstraints(minHeight: 100),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: imagePath != null
-                ? Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: kIsWeb
-                            ? Image.network(imagePath!, fit: BoxFit.cover)
-                            : Image.file(File(imagePath!), fit: BoxFit.cover),
-                      ),
-                      Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          color: Colors.black.withValues(alpha: 0.3),
-                        ),
-                      ),
-                      const Center(
-                        child: Icon(Icons.edit_outlined,
-                            color: Colors.white, size: 28),
-                      ),
-                    ],
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.add_photo_alternate_outlined,
-                          color: AppColors.primary, size: 28),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Agregar Foto',
-                        style: GoogleFonts.hankenGrotesk(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _label(String text) {
-    return Text(
-      text,
-      style: GoogleFonts.hankenGrotesk(
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-        color: AppColors.textSecondary,
-        letterSpacing: 1.0,
-      ),
-    );
-  }
+        TextField(
+            key: const Key('quote-message'),
+            controller: messageController,
+            minLines: 2,
+            maxLines: 4,
+            maxLength: 280,
+            style: AppTypography.body,
+            decoration: _decoration('Detalles sobre el repuesto o la entrega')
+                .copyWith(
+                    errorText:
+                        requireMessage && messageController.text.trim().isEmpty
+                            ? 'La nota existente no puede quedar vacía.'
+                            : null)),
+      ]);
 }
 
 // ── Botón de envío ───────────────────────────────────────────────────────────
@@ -683,8 +724,14 @@ class _OptionalDetails extends StatelessWidget {
 class _SubmitButton extends StatelessWidget {
   final bool enabled;
   final VoidCallback onPressed;
+  final String label;
+  final bool isSaving;
 
-  const _SubmitButton({required this.enabled, required this.onPressed});
+  const _SubmitButton(
+      {required this.enabled,
+      required this.onPressed,
+      this.label = 'ENVIAR OFERTA',
+      this.isSaving = false});
 
   @override
   Widget build(BuildContext context) {
@@ -706,7 +753,8 @@ class _SubmitButton extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.textOnPrimary,
-          disabledBackgroundColor: const Color(0xFFD9DCE1),
+          disabledBackgroundColor:
+              isSaving ? AppColors.primary : const Color(0xFFD9DCE1),
           disabledForegroundColor: const Color(0xFF9AA0A8),
           elevation: 0,
           padding: const EdgeInsets.symmetric(vertical: 16),
@@ -714,16 +762,24 @@ class _SubmitButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(32),
           ),
         ),
-        child: Text(
-          'ENVIAR OFERTA',
-          maxLines: 2,
-          textAlign: TextAlign.center,
-          style: GoogleFonts.hankenGrotesk(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.5,
-          ),
-        ),
+        child: isSaving
+            ? SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(
+                    value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+                    strokeWidth: 2,
+                    color: AppColors.textOnPrimary,
+                    semanticsLabel: 'Guardando oferta'))
+            : Text(
+                label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.hankenGrotesk(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.5,
+                ),
+              ),
       ),
     );
   }

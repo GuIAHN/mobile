@@ -5,7 +5,7 @@ import 'package:guiautomotriz_mobile/core/theme/app_colors.dart';
 import 'package:guiautomotriz_mobile/core/theme/app_icons.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/providers/home_providers.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/widgets/vehicle_context_card.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/domain/entities/user_car.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/user_car.dart';
 
 Widget _subject({
   UserCar? vehicle,

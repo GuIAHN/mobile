@@ -1,9 +1,9 @@
 import 'package:dartz/dartz.dart';
 import '../../../../core/error/error_mapper.dart';
 import '../../../../core/error/failures.dart';
-import '../../domain/entities/brand.dart';
-import '../../domain/entities/car_model.dart';
-import '../../domain/entities/user_car.dart';
+import '../../../../core/domain/entities/brand.dart';
+import '../../../../core/domain/entities/car_model.dart';
+import '../../../../core/domain/entities/user_car.dart';
 import '../../domain/repositories/vehicle_repository.dart';
 import '../datasources/vehicle_remote_datasource.dart';
 

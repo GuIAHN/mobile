@@ -1,47 +1,28 @@
-import '../../domain/usecases/update_search_request_usecase.dart';
+import '../../../../shared/refresh/app_data_refresh.dart';
+export '../../../../core/session/search_vehicle_context.dart';
+export '../../../../core/session/main_navigation_state.dart';
+import '../../domain/usecases/search_provider_page_usecase.dart';
+import '../../../../core/di/home_dependencies.dart';
+export '../../../../core/di/home_dependencies.dart';
+import '../../../../core/session/profile_generation_provider.dart';
+import '../../../../core/session/home_refresh_revision.dart';
 import '../../../../core/error/failures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/domain/enums/service_type.dart';
-import '../../../../core/network/dio_client.dart';
 import '../../../../core/providers/cache_for.dart';
 import '../../../../core/domain/enums/part_type.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/providers/current_user_provider.dart';
 import '../../../../core/session/session_generation_provider.dart';
-import '../../data/datasources/search_remote_datasource.dart';
-import '../../data/datasources/home_remote_datasource.dart';
-import '../../data/repositories/home_repository_impl.dart';
-import '../../data/repositories/search_repository_impl.dart';
 import '../../domain/entities/home_filters.dart';
 import '../../domain/entities/home_item.dart';
 import '../../domain/entities/provider_search_page.dart';
 import '../../domain/entities/provider_detail.dart';
 import '../../domain/entities/sort_option.dart';
 import '../../domain/entities/top_providers_result.dart';
-import '../../domain/repositories/home_repository.dart';
-import '../../domain/repositories/search_repository.dart';
 import '../../domain/usecases/create_search_request_usecase.dart';
-import '../../domain/usecases/get_home_items_usecase.dart';
-import '../../domain/usecases/get_provider_detail_usecase.dart';
-import '../../domain/usecases/get_top_providers_usecase.dart';
-import '../../domain/usecases/search_providers_usecase.dart';
-import '../../../../core/domain/entities/user_car.dart';
-import '../../../chat/presentation/providers/chat_providers.dart';
 
 // ── Search Providers ────────────────────────────────────────────────────────
-final searchRepositoryProvider = Provider<SearchRepository>((ref) {
-  final dataSource = ref.watch(searchRemoteDatasourceProvider);
-  return SearchRepositoryImpl(dataSource);
-});
-
-final createSearchRequestUseCaseProvider =
-    Provider<CreateSearchRequestUseCase>((ref) {
-  final repository = ref.watch(searchRepositoryProvider);
-  return CreateSearchRequestUseCase(repository);
-});
-
-final updateSearchRequestUseCaseProvider = Provider<UpdateSearchRequestUseCase>(
-    (ref) => UpdateSearchRequestUseCase(ref.watch(searchRepositoryProvider)));
 
 enum SearchRequestStatus { idle, loading, success, error }
 
@@ -91,6 +72,7 @@ class SearchRequestNotifier extends StateNotifier<SearchRequestState> {
       lon: lon,
     );
 
+    if (!mounted) return;
     result.fold(
       (failure) {
         state = SearchRequestState(
@@ -100,7 +82,9 @@ class SearchRequestNotifier extends StateNotifier<SearchRequestState> {
         );
       },
       (_) {
-        _ref?.invalidate(consumerRequestsProvider);
+        _ref
+            ?.read(appDataRefreshProvider.notifier)
+            .refresh({AppDataArea.requests});
         state = const SearchRequestState(status: SearchRequestStatus.success);
       },
     );
@@ -116,44 +100,16 @@ final searchRequestNotifierProvider =
   ref.watch(sessionGenerationProvider);
   final useCase = ref.watch(createSearchRequestUseCaseProvider);
   return SearchRequestNotifier(useCase, ref);
-});
+}, dependencies: [
+  appDataRefreshProvider,
+  profileGenerationProvider,
+  createSearchRequestUseCaseProvider,
+  sessionGenerationProvider
+]);
 
 // ── Datasource & Repositorio ──────────────────────────────────────────────────
 
-final searchRemoteDatasourceProvider = Provider<SearchRemoteDatasource>((ref) {
-  final client = ref.watch(dioClientProvider);
-  return SearchRemoteDatasourceImpl(client);
-});
-
-final homeRemoteDatasourceProvider = Provider<HomeRemoteDatasource>((ref) {
-  return HomeRemoteDatasource(ref.watch(dioClientProvider));
-});
-
-final homeRepositoryProvider = Provider<HomeRepository>((ref) {
-  return HomeRepositoryImpl(
-    ref.watch(searchRemoteDatasourceProvider),
-    ref.watch(homeRemoteDatasourceProvider),
-  );
-});
-
 // ── Use Case Providers ────────────────────────────────────────────────────────
-
-final getHomeItemsUseCaseProvider = Provider<GetHomeItemsUseCase>((ref) {
-  return GetHomeItemsUseCase(ref.watch(homeRepositoryProvider));
-});
-
-final getTopProvidersUseCaseProvider = Provider<GetTopProvidersUseCase>((ref) {
-  return GetTopProvidersUseCase(ref.watch(homeRepositoryProvider));
-});
-
-final searchProvidersUseCaseProvider = Provider<SearchProvidersUseCase>((ref) {
-  return SearchProvidersUseCase(ref.watch(homeRepositoryProvider));
-});
-
-final getProviderDetailUseCaseProvider =
-    Provider<GetProviderDetailUseCase>((ref) {
-  return GetProviderDetailUseCase(ref.watch(homeRepositoryProvider));
-});
 
 // ── UI State Providers ────────────────────────────────────────────────────────
 
@@ -166,40 +122,30 @@ final selectedServiceTypeProvider = StateProvider<ServiceType>((ref) {
   return role.allowedServiceTypes.isNotEmpty
       ? role.allowedServiceTypes.first
       : ServiceType.workshops;
-});
+}, dependencies: [
+  profileGenerationProvider,
+  currentRoleProvider,
+  sessionGenerationProvider
+]);
 
 /// Filtros de búsqueda (se envían al backend en mecánicos/talleres)
 final homeFiltersProvider = StateProvider<HomeFilters>((ref) {
   ref.watch(sessionGenerationProvider);
   return const HomeFilters();
-});
+}, dependencies: [profileGenerationProvider, sessionGenerationProvider]);
 
 /// Query de búsqueda textual (filtro local sobre la lista)
 final searchQueryProvider = StateProvider<String>((ref) {
   ref.watch(sessionGenerationProvider);
   return '';
-});
+}, dependencies: [profileGenerationProvider, sessionGenerationProvider]);
 
 /// Vehículo seleccionado para buscar mecánicos o talleres
-final searchVehicleProvider = StateProvider<UserCar?>((ref) {
-  ref.watch(sessionGenerationProvider);
-  return null;
-});
 
 /// ID de modelo del vehículo temporario/manual seleccionado.
-final searchVehicleModelIdProvider = StateProvider<String?>((ref) {
-  ref.watch(sessionGenerationProvider);
-  return null;
-});
 
 /// Destinos estables de la navegación principal.
 ///
-enum MainNavigationTab { home, purchases, requests, profile }
-
-final homeTabProvider = StateProvider<MainNavigationTab>((ref) {
-  ref.watch(sessionGenerationProvider);
-  return MainNavigationTab.home;
-});
 
 // ── Async Data Providers ──────────────────────────────────────────────────────
 
@@ -224,7 +170,13 @@ final homeItemsProvider = FutureProvider.family
     (failure) => throw Exception(failure.message),
     (items) => items,
   );
-});
+}, dependencies: [
+  profileGenerationProvider,
+  getHomeItemsUseCaseProvider,
+  providerSearchFiltersProvider,
+  searchProvidersUseCaseProvider,
+  sessionGenerationProvider
+]);
 
 /// Resolve the same location policy for every page of a directory search.
 final providerSearchFiltersProvider =
@@ -263,11 +215,19 @@ final providerSearchFiltersProvider =
   }
 
   return filters;
-});
+}, dependencies: [
+  profileGenerationProvider,
+  currentRoleProvider,
+  homeFiltersProvider,
+  isLocationSharedProvider,
+  sessionGenerationProvider,
+  userLocationProvider
+]);
 
 /// Una única carga agrupada para las dos secciones destacadas del Home.
 final homeTopProvidersProvider =
     FutureProvider.autoDispose<TopProvidersResult>((ref) async {
+  ref.watch(homeRefreshRevisionProvider);
   ref.watch(sessionGenerationProvider);
   ref.cacheFor(const Duration(minutes: 30));
   final role = ref.watch(currentRoleProvider);
@@ -294,7 +254,15 @@ final homeTopProvidersProvider =
     (failure) => throw Exception(failure.message),
     (providers) => providers,
   );
-});
+}, dependencies: [
+  profileGenerationProvider,
+  currentRoleProvider,
+  getTopProvidersUseCaseProvider,
+  homeRefreshRevisionProvider,
+  isLocationSharedProvider,
+  sessionGenerationProvider,
+  userLocationProvider
+]);
 
 /// Selector sin I/O: ambas familias observan la misma respuesta agrupada.
 final topProvidersProvider = Provider.autoDispose
@@ -306,7 +274,11 @@ final topProvidersProvider = Provider.autoDispose
       ServiceType.spareParts || ServiceType.storeDashboard => const [],
     };
   });
-});
+}, dependencies: [
+  profileGenerationProvider,
+  homeTopProvidersProvider,
+  sessionGenerationProvider
+]);
 
 /// Perfil completo de un proveedor (mecánico o taller) — para pantalla de detalle.
 final providerDetailProvider = FutureProvider.autoDispose
@@ -317,14 +289,23 @@ final providerDetailProvider = FutureProvider.autoDispose
     (failure) => throw Exception(failure.message),
     (detail) => detail,
   );
-});
+}, dependencies: [
+  profileGenerationProvider,
+  getProviderDetailUseCaseProvider,
+  sessionGenerationProvider
+]);
 
 /// Lista filtrada localmente (búsqueda textual) sobre los resultados del backend.
 final filteredHomeItemsProvider =
     Provider.autoDispose<AsyncValue<List<HomeItem>>>((ref) {
   return ref
       .watch(filteredProvidersProvider(ref.watch(selectedServiceTypeProvider)));
-});
+}, dependencies: [
+  profileGenerationProvider,
+  filteredProvidersProvider,
+  selectedServiceTypeProvider,
+  sessionGenerationProvider
+]);
 
 final filteredProvidersProvider = Provider.autoDispose
     .family<AsyncValue<List<HomeItem>>, ServiceType>((ref, selectedType) {
@@ -355,7 +336,13 @@ final filteredProvidersProvider = Provider.autoDispose
 
     return list;
   });
-});
+}, dependencies: [
+  profileGenerationProvider,
+  homeFiltersProvider,
+  paginatedProvidersProvider,
+  searchQueryProvider,
+  sessionGenerationProvider
+]);
 
 class ProvidersListState {
   final List<HomeItem> items;
@@ -385,13 +372,18 @@ class ProvidersListState {
 
 final paginatedProvidersProvider = AsyncNotifierProvider.autoDispose
     .family<PaginatedProvidersNotifier, ProvidersListState, ServiceType>(
-  PaginatedProvidersNotifier.new,
-);
+        PaginatedProvidersNotifier.new,
+        dependencies: [
+      profileGenerationProvider,
+      searchProviderPageUseCaseProvider,
+      providerSearchFiltersProvider,
+      sessionGenerationProvider
+    ]);
 
 class PaginatedProvidersNotifier
     extends AutoDisposeFamilyAsyncNotifier<ProvidersListState, ServiceType> {
   int _generation = 0;
-  late HomeRepository _repository;
+  late SearchProviderPageUseCase _searchPage;
   late HomeFilters _filters;
 
   @override
@@ -399,13 +391,12 @@ class PaginatedProvidersNotifier
     final generation = ++_generation;
     ref.onDispose(() => _generation++);
     ref.watch(sessionGenerationProvider);
-    final repository = ref.watch(homeRepositoryProvider);
+    final searchPage = ref.watch(searchProviderPageUseCaseProvider);
     final filters = await ref.watch(providerSearchFiltersProvider.future);
     if (generation != _generation) throw StateError('Search superseded');
-    _repository = repository;
+    _searchPage = searchPage;
     _filters = filters;
-    final result =
-        await repository.searchProvidersPage(type: arg, filters: filters);
+    final result = await searchPage(type: arg, filters: filters);
     var page = result.fold(
         (failure) => throw Exception(failure.message), (page) => page);
     if (filters.sortBy != SortOption.populares) {
@@ -418,7 +409,7 @@ class PaginatedProvidersNotifier
     final ids = items.map((item) => item.id).whereType<String>().toSet();
     while (page.hasMore) {
       if (generation != _generation) throw StateError('Search superseded');
-      final next = await repository.searchProvidersPage(
+      final next = await searchPage(
         type: arg,
         filters: filters,
         page: page.page + 1,
@@ -452,7 +443,7 @@ class PaginatedProvidersNotifier
       isLoadingMore: true,
     ));
     try {
-      final result = await _repository.searchProvidersPage(
+      final result = await _searchPage(
         type: arg,
         filters: _filters,
         page: current.page + 1,

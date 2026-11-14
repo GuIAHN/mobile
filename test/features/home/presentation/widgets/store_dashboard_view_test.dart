@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guiautomotriz_mobile/core/utils/formatters.dart';
-import 'package:guiautomotriz_mobile/features/home/presentation/widgets/store_dashboard/billing_balance_card.dart';
+import 'package:guiautomotriz_mobile/features/reports/presentation/widgets/store_dashboard/billing_balance_card.dart';
 import 'package:guiautomotriz_mobile/shared/widgets/dashboard/dashboard.dart';
-import 'package:guiautomotriz_mobile/features/home/presentation/widgets/store_dashboard/store_dashboard_view.dart';
+import 'package:guiautomotriz_mobile/features/reports/presentation/widgets/store_dashboard/store_dashboard_view.dart';
 import 'package:guiautomotriz_mobile/features/reports/domain/entities/store_dashboard.dart';
 import 'package:guiautomotriz_mobile/features/reports/presentation/providers/reports_provider.dart';
 
@@ -26,7 +26,7 @@ void main() {
                 id: 'M-T10',
                 title: 'Saldo pendiente con GuIA-HN',
                 subtitle: 'Comisión sin pagar',
-                unit: 'currency_hnl',
+                unit: 'currency_usd',
                 availability: 'AVAILABLE',
                 payload: {'value': value},
               ),
@@ -51,7 +51,7 @@ void main() {
               metric: MetricResult(
                 id: 'M-T06',
                 title: 'Ventas brutas (GMV)',
-                unit: 'currency_hnl',
+                unit: 'currency_usd',
                 availability: 'AVAILABLE',
                 payload: {'value': value, 'deltaPct': 12.5},
               ),

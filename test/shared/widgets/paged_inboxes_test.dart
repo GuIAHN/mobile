@@ -116,6 +116,7 @@ void main() {
           purchases: batch(purchases, page), page: page, total: 43));
     });
     when(() => ratings('target',
+        profile: ReviewTargetProfile.mechanic,
         page: any(named: 'page'),
         limit: any(named: 'limit'))).thenAnswer((call) async {
       final page = call.namedArguments[#page] as int;

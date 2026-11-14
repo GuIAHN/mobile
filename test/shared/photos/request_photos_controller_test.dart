@@ -1,3 +1,4 @@
+import 'package:guiautomotriz_mobile/core/error/failures.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,81 @@ XFile jpeg(String name) =>
         name: name, mimeType: 'image/jpeg');
 
 void main() {
+  test(
+      'upload quota preserves ready photos and retries only on explicit action',
+      () async {
+    var calls = 0;
+    final controller = RequestPhotosController((_) async {
+      calls++;
+      if (calls > 1) {
+        throw const UploadRateLimitedFailure();
+      }
+      return 'ready.jpg';
+    });
+    addTearDown(controller.dispose);
+    await controller.add(jpeg('ready.jpg'));
+    await controller.add(jpeg('limited.jpg'));
+    expect(controller.photos.first.url, 'ready.jpg');
+    expect(controller.photos.last.error, contains('60 fotos por hora'));
+    expect(controller.ready, isFalse);
+    expect(calls, 2);
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, 2);
+    await controller.retry(controller.photos.last);
+    expect(calls, 3);
+    expect(controller.photos.first.url, 'ready.jpg');
+  });
+
+  test('restores removed URLs in their original order without uploading',
+      () async {
+    var uploads = 0;
+    final controller = RequestPhotosController((_) async {
+      uploads++;
+      return 'new.jpg';
+    }, initialUrls: ['a.jpg', 'b.jpg', 'c.jpg'], keepRemovedPhotos: true);
+    addTearDown(controller.dispose);
+    final original = controller.photos;
+    controller.remove(original[0]);
+    controller.remove(original[1]);
+    controller.restore(original[1]);
+    controller.restore(original[0]);
+    controller.restore(original[0]);
+    expect(controller.urls, ['a.jpg', 'b.jpg', 'c.jpg']);
+    expect(controller.removedPhotos, isEmpty);
+    expect(uploads, 0);
+    controller.remove(original[0]);
+    await controller.add(jpeg('new.jpg'));
+    final uploaded = controller.photos.last;
+    controller.remove(uploaded);
+    controller.restore(uploaded);
+    expect(uploads, 1);
+    expect(controller.urls, ['b.jpg', 'c.jpg', 'new.jpg']);
+    await controller.add(jpeg('4.jpg'));
+    await controller.add(jpeg('5.jpg'));
+    controller.restore(original[0]);
+    expect(controller.photos, hasLength(5));
+    expect(controller.removedPhotos, contains(original[0]));
+  });
+
+  test('restoring a draft during upload shares the original upload', () async {
+    final upload = Completer<String>();
+    var uploads = 0;
+    final controller = RequestPhotosController((_) {
+      uploads++;
+      return upload.future;
+    }, keepRemovedPhotos: true);
+    addTearDown(controller.dispose);
+    final pending = controller.add(jpeg('pending.jpg'));
+    final draft = controller.photos.single;
+    controller.remove(draft);
+    controller.restore(draft);
+    expect(controller.ready, isFalse);
+    upload.complete('pending.jpg');
+    await pending;
+    expect(controller.urls, ['pending.jpg']);
+    expect(uploads, 1);
+  });
+
   test('blocks partial publishing and retries only the failed upload',
       () async {
     var calls = 0;

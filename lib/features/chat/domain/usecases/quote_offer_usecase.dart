@@ -14,6 +14,8 @@ class QuoteOfferUseCase {
     double? deliveryCost,
     String? brand,
     String? photoPath,
+    List<String>? sparePhotoUrls,
+    String? message,
   }) =>
       repository.quoteOffer(
         offerId: offerId,
@@ -23,5 +25,7 @@ class QuoteOfferUseCase {
         deliveryCost: deliveryCost,
         brand: brand,
         photoPath: photoPath,
+        sparePhotoUrls: sparePhotoUrls,
+        message: message,
       );
 }

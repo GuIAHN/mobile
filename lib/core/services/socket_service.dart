@@ -12,6 +12,7 @@ import '../network/token_refresh_coordinator.dart';
 import '../realtime/event_names.dart';
 import '../realtime/reconnect_policy.dart';
 import '../storage/secure_storage.dart';
+import '../session/profile_transport_gate.dart';
 
 class RealtimeRequestException implements Exception {
   const RealtimeRequestException(this.code, this.message);
@@ -53,6 +54,7 @@ final socketServiceProvider = Provider<SocketService>((ref) {
   final service = SocketService(
     ref.watch(secureStorageProvider),
     ref.watch(tokenRefreshCoordinatorProvider),
+    profileGate: ref.read(profileTransportGateProvider.notifier),
   );
   ref.onDispose(service.dispose);
   return service;
@@ -62,6 +64,7 @@ class SocketService {
   SocketService(
     this._secureStorage,
     this._tokenRefreshCoordinator, {
+    this.profileGate,
     RealtimeSocketFactory? socketFactory,
     ReconnectPolicy reconnectPolicy = const ReconnectPolicy(),
     Duration catchUpThreshold = Duration.zero,
@@ -74,6 +77,10 @@ class SocketService {
         _messageAckTimeout = messageAckTimeout,
         _connectionTimeout = connectionTimeout;
 
+  final ProfileTransportGate? profileGate;
+  int _generation = 0;
+  int _sending = 0;
+  bool get hasPendingSends => _sending > 0;
   final SecureStorage _secureStorage;
   final TokenRefreshCoordinator _tokenRefreshCoordinator;
   final RealtimeSocketFactory _socketFactory;
@@ -127,7 +134,7 @@ class SocketService {
   bool get isConnected => _socket?.connected == true;
 
   Future<void> connect({bool force = false}) async {
-    if (_disposed) return;
+    if (_disposed || profileGate?.snapshot.blocked == true) return;
     _shouldReconnect = true;
     if (force) {
       _disconnectedAt ??= DateTime.now();
@@ -138,12 +145,21 @@ class SocketService {
 
   Future<void> _openSocket() async {
     if (_disposed || !_shouldReconnect || _isConnecting) return;
+    if (profileGate?.snapshot.blocked == true) return;
+    final generation = _generation;
     _isConnecting = true;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
 
     try {
       final token = await _secureStorage.getToken();
+      if (generation != _generation ||
+          !_shouldReconnect ||
+          profileGate?.snapshot.blocked == true) {
+        return;
+      }
+      if (token != null) profileGate?.verifyToken(token);
+      if (profileGate?.snapshot.blocked == true) return;
       if (token == null || token.isEmpty) {
         debugPrint('[SocketService] No access token available.');
         return;
@@ -167,6 +183,10 @@ class SocketService {
       _handshakePending = true;
 
       socket.onConnect((_) {
+        if (generation != _generation ||
+            profileGate?.snapshot.blocked == true) {
+          return;
+        }
         _handshakePending = false;
         _reconnectAttempt = 0;
         _requiresRefresh = false;
@@ -223,7 +243,7 @@ class SocketService {
       _bindDomainEvents(socket);
       socket.connect();
     } finally {
-      _isConnecting = false;
+      if (generation == _generation) _isConnecting = false;
     }
   }
 
@@ -315,12 +335,23 @@ class SocketService {
   }
 
   Future<void> _refreshAndReconnect() async {
-    if (_disposed || !_shouldReconnect || _refreshInProgress) return;
+    if (_disposed ||
+        !_shouldReconnect ||
+        _refreshInProgress ||
+        profileGate?.snapshot.blocked == true) {
+      return;
+    }
+    final generation = _generation;
     _refreshInProgress = true;
     _proactiveRefreshTimer?.cancel();
     _proactiveRefreshTimer = null;
     try {
       await _tokenRefreshCoordinator.refreshAccessToken();
+      if (generation != _generation ||
+          !_shouldReconnect ||
+          profileGate?.snapshot.blocked == true) {
+        return;
+      }
       _requiresRefresh = false;
       _disconnectedAt ??= DateTime.now();
       _disposeSocket();
@@ -405,6 +436,23 @@ class SocketService {
     String content, {
     String type = 'text',
   }) async {
+    if (profileGate?.snapshot.blocked == true) return false;
+    final generation = _generation;
+    _sending++;
+    try {
+      return await _sendMessage(conversationId, content,
+          type: type, generation: generation);
+    } finally {
+      _sending--;
+    }
+  }
+
+  Future<bool> _sendMessage(
+    String conversationId,
+    String content, {
+    required String type,
+    required int generation,
+  }) async {
     if (!isConnected) {
       if (_disposed) return false;
       final connected = Completer<void>();
@@ -431,7 +479,11 @@ class SocketService {
     );
     try {
       for (var attempt = 0; attempt < maxAttempts; attempt += 1) {
-        if (_socket?.connected != true) return false;
+        if (_socket?.connected != true ||
+            generation != _generation ||
+            profileGate?.snapshot.blocked == true) {
+          return false;
+        }
         try {
           final confirmed = await _sendMessageAttempt(
             conversationId,
@@ -490,6 +542,8 @@ class SocketService {
   }
 
   void disconnect() {
+    _generation++;
+    _isConnecting = false;
     _shouldReconnect = false;
     _requiresRefresh = false;
     _reconnectAttempt = 0;

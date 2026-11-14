@@ -5,10 +5,59 @@ import 'package:guiautomotriz_mobile/core/network/api_endpoints.dart';
 import 'package:guiautomotriz_mobile/core/network/dio_client.dart';
 import 'package:guiautomotriz_mobile/features/chat/data/datasources/chat_remote_datasource.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:guiautomotriz_mobile/features/chat/data/repositories/chat_repository_impl.dart';
+import 'package:guiautomotriz_mobile/features/chat/domain/usecases/buy_offer_usecase.dart';
+import 'package:guiautomotriz_mobile/core/error/failures.dart';
 
 class _MockDioClient extends Mock implements DioClient {}
 
 void main() {
+  test(
+      'buy carries the confirmed total through all layers, delivery included once',
+      () async {
+    final client = _MockDioClient();
+    when(() => client.post('offers/o/buy', data: any(named: 'data')))
+        .thenAnswer((_) async =>
+            Response(requestOptions: RequestOptions(path: 'offers/o/buy')));
+    final buy = BuyOfferUseCase(ChatRepositoryImpl(
+        remoteDataSource: ChatRemoteDataSource(client, () => 'consumer'),
+        getCurrentRole: () => UserRole.consumer));
+    expect((await buy('o', expectedTotal: 39.05)).isRight(), isTrue);
+    verify(() => client.post('offers/o/buy', data: {'expectedTotal': 39.05}))
+        .called(1);
+    for (final total in [double.nan, double.infinity, -1.0]) {
+      expect((await buy('o', expectedTotal: total)).fold((f) => f, (_) => null),
+          isA<ValidationFailure>());
+    }
+    verifyNoMoreInteractions(client);
+  });
+
+  for (final role in [UserRole.consumer, UserRole.store]) {
+    for (final version in [null, 3]) {
+      test('$role reads request content versions (legacy: ${version == null})',
+          () async {
+        final client = _MockDioClient();
+        final endpoint = role == UserRole.store
+            ? ApiEndpoints.storeSearchRequestDetail('r')
+            : ApiEndpoints.searchDetail('r');
+        when(() => client.get(endpoint)).thenAnswer((_) async =>
+            Response(requestOptions: RequestOptions(path: endpoint), data: {
+              'id': 'r',
+              'status': 'OPEN',
+              'requestStatus': 'OPEN',
+              'createdAt': '2026-11-12T12:00:00Z',
+              if (version != null) 'contentVersion': version,
+              if (version != null) 'contentUpdatedAt': '2026-11-12T13:00:00Z',
+            }));
+        final request = await ChatRemoteDataSource(client, () => 'me')
+            .getRequestDetail('r', role);
+        expect(request.contentVersion, version ?? 1);
+        expect(request.contentUpdatedAt,
+            version == null ? null : DateTime.utc(2026, 11, 12, 13));
+      });
+    }
+  }
+
   test('quotes multiple units using unitPrice and parses the server subtotal',
       () async {
     final client = _MockDioClient();

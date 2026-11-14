@@ -5,7 +5,7 @@ import 'package:guiautomotriz_mobile/core/notifications/notification_type.dart';
 import 'package:guiautomotriz_mobile/core/domain/enums/user_role.dart';
 import 'package:guiautomotriz_mobile/core/providers/current_user_provider.dart';
 import 'package:guiautomotriz_mobile/core/services/location_service.dart';
-import 'package:guiautomotriz_mobile/core/session/session_state_coordinator.dart';
+import 'package:guiautomotriz_mobile/core/composition/session_state_coordinator.dart';
 import 'package:guiautomotriz_mobile/core/session/session_generation_provider.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/providers/social_registration_state.dart';
 import 'package:guiautomotriz_mobile/features/chat/presentation/providers/chat_providers.dart';

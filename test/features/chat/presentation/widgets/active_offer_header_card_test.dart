@@ -23,7 +23,6 @@ void main() {
   Future<void> pumpCard(
     WidgetTester tester,
     ChatConversation details, {
-    VoidCallback? onCancel,
     double textScale = 1,
     bool isStore = false,
   }) {
@@ -40,7 +39,6 @@ void main() {
             child: ActiveOfferHeaderCard(
               details: details,
               isStore: isStore,
-              onCancelPressed: onCancel,
             ),
           ),
         ),
@@ -114,46 +112,17 @@ void main() {
     expect(find.text('Nombre administrativo variable'), findsNothing);
   });
 
-  testWidgets('places subtle cancellation above the store details action',
+  testWidgets('keeps cancellation out of the offer summary for both roles',
       (tester) async {
-    tester.view.physicalSize = const Size(430, 932);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    var pressed = false;
-    await pumpCard(
-      tester,
-      offer('BOUGHT'),
-      onCancel: () => pressed = true,
-    );
-
-    expect(find.text('Cancelar'), findsOneWidget);
-    expect(find.text('Ver datos de la tienda'), findsOneWidget);
-    expect(find.text('4.5 (12)'), findsOneWidget);
-
-    final cancelTop = tester.getTopLeft(find.text('Cancelar')).dy;
-    final detailsTop =
-        tester.getTopLeft(find.text('Ver datos de la tienda')).dy;
-    expect(cancelTop, lessThan(detailsTop));
-
-    expect(
-      find.ancestor(
-        of: find.text('Cancelar'),
-        matching: find.byType(TextButton),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.ancestor(
-        of: find.text('Ver datos de la tienda'),
-        matching: find.byType(OutlinedButton),
-      ),
-      findsOneWidget,
-    );
-
-    await tester.tap(find.text('Cancelar'));
-    expect(pressed, isTrue);
+    for (final isStore in [false, true]) {
+      await pumpCard(tester, offer('BOUGHT'), isStore: isStore);
+      expect(find.text('Cancelar'), findsNothing);
+      expect(find.text('No lo entregaré'), findsNothing);
+      expect(
+          find.text(
+              isStore ? 'Marcar como Entregado' : 'Ver datos de la tienda'),
+          findsOneWidget);
+    }
   });
 
   testWidgets('renders cancelled as terminal and removes purchase actions',
@@ -208,7 +177,7 @@ void main() {
     await tester.tap(photo);
     await tester.pump();
 
-    expect(find.byTooltip('Cerrar imagen'), findsOneWidget);
+    expect(find.byTooltip('Cerrar fotos'), findsOneWidget);
     expect(find.byType(InteractiveViewer), findsOneWidget);
 
     final viewerImage = tester.widget<Image>(
@@ -320,7 +289,7 @@ void main() {
       textScale: 1.5,
     );
 
-    expect(find.text('Cancelar'), findsOneWidget);
+    expect(find.text('Cancelar'), findsNothing);
     expect(find.text('Ver datos de la tienda'), findsOneWidget);
   });
 }

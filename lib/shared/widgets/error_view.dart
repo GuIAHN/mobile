@@ -119,7 +119,8 @@ class InlineSuccess extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.check_circle_outline, color: AppColors.success, size: 16),
+          const Icon(Icons.check_circle_outline,
+              color: AppColors.success, size: 16),
           const SizedBox(width: AppSpacing.xs),
           Expanded(
             child: Text(

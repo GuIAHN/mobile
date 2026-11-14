@@ -1,3 +1,5 @@
+import '../../../../core/data/models/store_seller_model.dart';
+import 'quoted_request_model.dart';
 import '../../../../core/utils/request_photo_urls.dart';
 import '../../domain/entities/chat_thread.dart';
 import '../../../../core/domain/enums/service_type.dart';
@@ -16,6 +18,14 @@ class ChatThreadModel extends ChatThread {
     super.clientId,
     super.fotoUrl,
     super.photoUrls,
+    super.contentVersion,
+    super.contentUpdatedAt,
+    super.quotedRequestVersion,
+    super.quotedRequest,
+    super.requestChangedSinceQuote,
+    super.canEditQuote,
+    super.seller,
+    super.canChangeSeller,
     super.details,
     super.partType,
     super.vehicleYear,
@@ -92,6 +102,23 @@ class ChatThreadModel extends ChatThread {
           (json['unitPrice'] ?? json['offerUnitPrice'])?.toString() ?? ''),
       quantityAssumed: json['quantityAssumed'] == true,
       photoUrls: requestPhotoUrls(json),
+      contentVersion:
+          int.tryParse(json['contentVersion']?.toString() ?? '') ?? 1,
+      contentUpdatedAt:
+          DateTime.tryParse(json['contentUpdatedAt']?.toString() ?? ''),
+      quotedRequestVersion: int.tryParse((json['quotedRequestVersion'] ??
+                  json['myOffer']?['quotedRequestVersion'])
+              ?.toString() ??
+          ''),
+      quotedRequest: QuotedRequestModel.fromJson(
+          json['quotedRequest'] ?? json['myOffer']?['quotedRequest']),
+      requestChangedSinceQuote: (json['requestChangedSinceQuote'] ??
+              json['myOffer']?['requestChangedSinceQuote']) ==
+          true,
+      canEditQuote: json['actions']?['canEditQuote'] as bool?,
+      seller: StoreSellerModel.optional(
+          json['seller'] ?? json['myOffer']?['seller']),
+      canChangeSeller: json['actions']?['canChangeSeller'] == true,
       details: json['details'] as String?,
       partType: json['partType'] as String?,
       vehicleYear: json['vehicleYear'] as int? ?? vehicle?['year'] as int?,

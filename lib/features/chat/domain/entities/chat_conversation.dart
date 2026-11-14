@@ -43,6 +43,8 @@ class ChatConversation extends Equatable {
   final double? totalCost;
   final String? spareBrand;
   final String? sparePhotoUrl;
+  final List<String> sparePhotoUrls;
+  final bool requestChangedSinceQuote;
 
   // Store trust & contact signals (offer card, estilo marketplace)
   final String? storeLogoUrl;
@@ -102,6 +104,8 @@ class ChatConversation extends Equatable {
     this.totalCost,
     this.spareBrand,
     this.sparePhotoUrl,
+    this.sparePhotoUrls = const [],
+    this.requestChangedSinceQuote = false,
     this.storeLogoUrl,
     this.storeUserId,
     this.storeId,
@@ -129,13 +133,31 @@ class ChatConversation extends Equatable {
     this.offerMessage,
   });
 
+  List<String> get offerPhotos => sparePhotoUrls.isNotEmpty
+      ? sparePhotoUrls
+      : [
+          if (sparePhotoUrl != null && sparePhotoUrl!.isNotEmpty) sparePhotoUrl!
+        ];
+
   String get formattedPrice {
     if (!hasQuote || price == null) return 'Sin cotizar';
     return '\$${price!.toStringAsFixed(price! % 1 == 0 ? 0 : 2)}';
   }
 
-  String get formattedTotalCost {
+  /// The same amount is displayed, confirmed and sent as expectedTotal.
+  double? get purchaseTotal {
+    if (totalCost == null &&
+        (price == null ||
+            !price!.isFinite ||
+            (deliveryCost != null && !deliveryCost!.isFinite))) {
+      return null;
+    }
     final total = totalCost ?? QuoteAmounts.total(price, deliveryCost);
+    return total != null && total.isFinite && total >= 0 ? total : null;
+  }
+
+  String get formattedTotalCost {
+    final total = purchaseTotal;
     if (total == null) return formattedPrice;
     return '\$${total.toStringAsFixed(total % 1 == 0 ? 0 : 2)}';
   }
@@ -198,6 +220,8 @@ class ChatConversation extends Equatable {
       totalCost: totalCost,
       spareBrand: spareBrand,
       sparePhotoUrl: sparePhotoUrl,
+      sparePhotoUrls: sparePhotoUrls,
+      requestChangedSinceQuote: requestChangedSinceQuote,
       storeLogoUrl: storeLogoUrl,
       storeUserId: storeUserId,
       storeId: storeId,
@@ -256,6 +280,8 @@ class ChatConversation extends Equatable {
         totalCost,
         spareBrand,
         sparePhotoUrl,
+        sparePhotoUrls,
+        requestChangedSinceQuote,
         storeLogoUrl,
         storeUserId,
         storeId,
