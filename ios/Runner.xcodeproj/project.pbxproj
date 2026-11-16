@@ -379,7 +379,8 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
+			shellScript = "/bin/sh \"$SRCROOT/Flutter/validate_meta_build.sh\" || exit $?\nunset META_APP_CLIENT_TOKEN\n/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
+			showEnvVarsInLog = 0;
 		};
 		E6426C9586AA0CCFA99D7F5F /* [CP] Copy Pods Resources */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -728,8 +729,10 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				META_APP_ID = 1478798180883312;
 				PRODUCT_BUNDLE_IDENTIFIER = com.guiahn.automotriz;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(META_APP_EVENTS_SWIFT_CONDITION)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";

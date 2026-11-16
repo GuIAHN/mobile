@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'core/analytics/meta_app_events.dart';
 import 'core/notifications/push_notifications_service.dart';
 import 'app.dart';
 
@@ -23,6 +24,7 @@ void main() {
   // nativa vacía.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(_initializePushNotifications());
+    unawaited(MetaAppEvents.start());
   });
 }
 

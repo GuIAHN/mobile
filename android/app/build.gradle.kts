@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -19,6 +20,25 @@ val keystoreProperties = Properties().apply {
     val keystorePropertiesFile = rootProject.file("key.properties")
     if (keystorePropertiesFile.exists()) {
         keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
+
+// Scopes are independent: a test flag never enables Meta in a release.
+val metaDartDefines = providers.gradleProperty("dart-defines").orNull.orEmpty().split(',')
+    .filter { it.isNotBlank() }
+    .mapNotNull { encoded ->
+        val decoded = String(Base64.getDecoder().decode(encoded), Charsets.UTF_8)
+        val separator = decoded.indexOf('=')
+        if (separator > 0) decoded.substring(0, separator) to decoded.substring(separator + 1) else null
+    }.toMap()
+val includeMetaEventsTestSdk = metaDartDefines["META_APP_EVENTS_TEST"] == "true"
+val includeMetaEventsProductionSdk = metaDartDefines["META_APP_EVENTS_PROD"] == "true"
+val productionMetaAppId = "1478798180883312"
+val metaClientToken = metaDartDefines["META_APP_CLIENT_TOKEN"].orEmpty().trim()
+val validMetaClientToken = metaClientToken.matches(Regex("[A-Za-z0-9_-]+"))
+if (includeMetaEventsProductionSdk) {
+    require(validMetaClientToken) {
+        "META_APP_EVENTS_PROD needs a valid META_APP_CLIENT_TOKEN in the local build configuration."
     }
 }
 
@@ -61,12 +81,44 @@ android {
     }
 
     buildTypes {
+        if (includeMetaEventsTestSdk) {
+            getByName("debug") {
+                val appId = metaDartDefines["META_APP_ID"]?.trim() ?: productionMetaAppId
+                val configured = appId.matches(Regex("[0-9]+")) && validMetaClientToken
+                manifestPlaceholders["META_EVENTS_ENABLED"] = configured
+                manifestPlaceholders["META_EVENTS_PRODUCTION"] = false
+                manifestPlaceholders["META_EVENTS_DIAGNOSTICS"] = configured &&
+                    providers.gradleProperty("guiaMetaEventsDiagnostics").orNull == "true"
+                manifestPlaceholders["META_EVENTS_APP_ID"] = if (configured) "fb$appId" else "fb"
+                manifestPlaceholders["META_EVENTS_CLIENT_TOKEN"] = if (configured) "client-$metaClientToken" else "client-"
+            }
+        }
         release {
             signingConfig = if (keystoreProperties.containsKey("storeFile")) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
             }
+            if (includeMetaEventsProductionSdk) {
+                manifestPlaceholders["META_EVENTS_ENABLED"] = true
+                manifestPlaceholders["META_EVENTS_PRODUCTION"] = true
+                manifestPlaceholders["META_EVENTS_DIAGNOSTICS"] = false
+                manifestPlaceholders["META_EVENTS_APP_ID"] = "fb$productionMetaAppId"
+                manifestPlaceholders["META_EVENTS_CLIENT_TOKEN"] = "client-$metaClientToken"
+            }
+        }
+    }
+
+    if (includeMetaEventsTestSdk) {
+        sourceSets.getByName("debug") {
+            manifest.srcFile("src/metaAppEvents/AndroidManifest.xml")
+            java.srcDir("src/metaAppEvents/kotlin")
+        }
+    }
+    if (includeMetaEventsProductionSdk) {
+        sourceSets.getByName("release") {
+            manifest.srcFile("src/metaAppEvents/AndroidManifest.xml")
+            java.srcDir("src/metaAppEvents/kotlin")
         }
     }
 }
@@ -77,4 +129,10 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    if (includeMetaEventsTestSdk) {
+        add("debugImplementation", "com.facebook.android:facebook-core:19.0.0")
+    }
+    if (includeMetaEventsProductionSdk) {
+        add("releaseImplementation", "com.facebook.android:facebook-core:19.0.0")
+    }
 }
