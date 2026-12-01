@@ -1,3 +1,4 @@
+import '../../../../core/di/session_dependencies.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -8,11 +9,10 @@ import '../../../../core/utils/async_error_listener.dart';
 import '../../../../core/utils/extensions.dart';
 import '../../../../shared/widgets/count_pill.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
-import '../../domain/entities/user_car.dart';
-import '../providers/vehicle_providers.dart';
-import 'vehicle_selection_modal.dart';
-import '_atoms/vehicle_type_illustration.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../core/domain/entities/user_car.dart';
+import '../../../../shared/vehicles/presentation/providers/vehicle_providers.dart';
+import '../../../../shared/vehicles/presentation/widgets/vehicle_selection_modal.dart';
+import '../../../../shared/widgets/vehicle_type_illustration.dart';
 
 class ProfileGarage extends ConsumerWidget {
   const ProfileGarage({super.key});
@@ -139,10 +139,10 @@ class ProfileGarage extends ConsumerWidget {
               final cardWidth = availableWidth < 520
                   ? availableWidth
                   : ((availableWidth - AppSpacing.md) / 2).clamp(280.0, 340.0);
-            final imageHeight = (cardWidth * 0.46).clamp(124.0, 148.0);
-            final scaledTitle = MediaQuery.textScalerOf(context).scale(15.5);
-            final titleScale = (scaledTitle / 15.5).clamp(1.0, 3.0);
-            final footerHeight = 88 + ((titleScale - 1) * 64);
+              final imageHeight = (cardWidth * 0.46).clamp(124.0, 148.0);
+              final scaledTitle = MediaQuery.textScalerOf(context).scale(15.5);
+              final titleScale = (scaledTitle / 15.5).clamp(1.0, 3.0);
+              final footerHeight = 88 + ((titleScale - 1) * 64);
 
               return SizedBox(
                 height: imageHeight + footerHeight,
@@ -453,7 +453,7 @@ class ProfileGarage extends ConsumerWidget {
           );
         },
         (car) {
-          ref.read(authProvider.notifier).addUserCar(car);
+          ref.read(accountActionsProvider).addUserCar(car);
           context.showSnackBar(
             '¡${car.brand} ${car.model} registrado exitosamente!',
             isSuccess: true,
@@ -532,7 +532,9 @@ class ProfileGarage extends ConsumerWidget {
                           );
                         },
                         (success) {
-                          ref.read(authProvider.notifier).removeUserCar(car.id);
+                          ref
+                              .read(accountActionsProvider)
+                              .removeUserCar(car.id);
                           context.showSnackBar(
                             '¡Vehículo eliminado del garage!',
                             isSuccess: true,

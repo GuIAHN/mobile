@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../../core/theme/app_colors.dart';
+import '../../../../../core/utils/media_url.dart';
 import '../../../../../shared/widgets/image_viewer_dialog.dart';
-import 'card_tokens.dart';
-import '../../../../vehicles/presentation/widgets/_atoms/vehicle_type_illustration.dart';
+import '../../../../../shared/widgets/card_tokens.dart';
+import '../../../../../shared/widgets/vehicle_type_illustration.dart';
 
 /// Contenedor único de las cards de solicitud/oferta.
 ///
@@ -25,6 +26,7 @@ class CardShell extends StatefulWidget {
   /// anuncia como un solo botón con este texto en vez de leer cada Text hijo
   /// por separado.
   final String? semanticLabel;
+  final bool includeChildSemantics;
 
   const CardShell({
     super.key,
@@ -35,6 +37,7 @@ class CardShell extends StatefulWidget {
     this.accentColor,
     this.topRightWidget,
     this.semanticLabel,
+    this.includeChildSemantics = false,
   });
 
   @override
@@ -103,7 +106,9 @@ class _CardShellState extends State<CardShell> {
     return Semantics(
       button: true,
       label: widget.semanticLabel,
-      child: ExcludeSemantics(child: content),
+      child: widget.includeChildSemantics
+          ? content
+          : ExcludeSemantics(child: content),
     );
   }
 }
@@ -149,7 +154,8 @@ class CardThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasValidUrl = url != null && url!.isNotEmpty;
+    final resolvedUrl = resolveMediaUrl(url);
+    final hasValidUrl = resolvedUrl != null;
 
     final childWidget = ClipRRect(
       borderRadius: BorderRadius.circular(CardTokens.thumbRadius),
@@ -159,7 +165,7 @@ class CardThumb extends StatelessWidget {
         color: AppColors.grey50,
         child: hasValidUrl
             ? Image.network(
-                url!,
+                resolvedUrl,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => _fallback(),
                 loadingBuilder: (context, child, progress) =>
@@ -172,7 +178,7 @@ class CardThumb extends StatelessWidget {
     if (!hasValidUrl || !enableViewer) return childWidget;
 
     return GestureDetector(
-      onTap: () => ImageViewerDialog.show(context, url!, title: title),
+      onTap: () => ImageViewerDialog.show(context, resolvedUrl, title: title),
       child: childWidget,
     );
   }

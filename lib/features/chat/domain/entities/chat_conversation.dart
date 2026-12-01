@@ -20,7 +20,10 @@ class ChatConversation extends Equatable {
   /// conocen. `null` conserva compatibilidad con respuestas antiguas.
   final bool? lastMessageIsFromMe;
   final int unreadCount;
-  final DateTime lastMessageAt;
+
+  /// Null until the conversation has a visible message.
+  final DateTime? lastMessageAt;
+  final DateTime? createdAt;
 
   final String? offerId;
   final String? offerStatus;
@@ -43,6 +46,8 @@ class ChatConversation extends Equatable {
   final double? totalCost;
   final String? spareBrand;
   final String? sparePhotoUrl;
+  final List<String> sparePhotoUrls;
+  final bool requestChangedSinceQuote;
 
   // Store trust & contact signals (offer card, estilo marketplace)
   final String? storeLogoUrl;
@@ -83,6 +88,7 @@ class ChatConversation extends Equatable {
     this.lastMessageIsFromMe,
     required this.unreadCount,
     required this.lastMessageAt,
+    this.createdAt,
     this.offerId,
     this.offerStatus,
     this.searchMatchId,
@@ -102,6 +108,8 @@ class ChatConversation extends Equatable {
     this.totalCost,
     this.spareBrand,
     this.sparePhotoUrl,
+    this.sparePhotoUrls = const [],
+    this.requestChangedSinceQuote = false,
     this.storeLogoUrl,
     this.storeUserId,
     this.storeId,
@@ -129,13 +137,31 @@ class ChatConversation extends Equatable {
     this.offerMessage,
   });
 
+  List<String> get offerPhotos => sparePhotoUrls.isNotEmpty
+      ? sparePhotoUrls
+      : [
+          if (sparePhotoUrl != null && sparePhotoUrl!.isNotEmpty) sparePhotoUrl!
+        ];
+
   String get formattedPrice {
     if (!hasQuote || price == null) return 'Sin cotizar';
     return '\$${price!.toStringAsFixed(price! % 1 == 0 ? 0 : 2)}';
   }
 
-  String get formattedTotalCost {
+  /// The same amount is displayed, confirmed and sent as expectedTotal.
+  double? get purchaseTotal {
+    if (totalCost == null &&
+        (price == null ||
+            !price!.isFinite ||
+            (deliveryCost != null && !deliveryCost!.isFinite))) {
+      return null;
+    }
     final total = totalCost ?? QuoteAmounts.total(price, deliveryCost);
+    return total != null && total.isFinite && total >= 0 ? total : null;
+  }
+
+  String get formattedTotalCost {
+    final total = purchaseTotal;
     if (total == null) return formattedPrice;
     return '\$${total.toStringAsFixed(total % 1 == 0 ? 0 : 2)}';
   }
@@ -148,6 +174,18 @@ class ChatConversation extends Equatable {
   }
 
   String get realtimeConversationId => conversationId ?? id;
+
+  /// Quotes without messages keep their publication date for sorting.
+  DateTime? get activityAt => lastMessageAt ?? createdAt;
+
+  static int compareRecent(ChatConversation a, ChatConversation b) {
+    final aDate = a.activityAt;
+    final bDate = b.activityAt;
+    final byDate = aDate == null
+        ? (bDate == null ? 0 : 1)
+        : (bDate == null ? -1 : bDate.compareTo(aDate));
+    return byDate != 0 ? byDate : b.id.compareTo(a.id);
+  }
 
   /// Una consulta sin precio abre un chat, pero todavía no es una cotización.
   bool get hasFormalQuote => !isInquiry && price != null;
@@ -167,7 +205,7 @@ class ChatConversation extends Equatable {
     required String lastMessage,
     required bool lastMessageIsFromMe,
     required int unreadCount,
-    required DateTime lastMessageAt,
+    required DateTime? lastMessageAt,
   }) {
     return ChatConversation(
       id: id,
@@ -179,6 +217,7 @@ class ChatConversation extends Equatable {
       lastMessageIsFromMe: lastMessageIsFromMe,
       unreadCount: unreadCount,
       lastMessageAt: lastMessageAt,
+      createdAt: createdAt,
       offerId: offerId,
       offerStatus: offerStatus,
       searchMatchId: searchMatchId,
@@ -198,6 +237,8 @@ class ChatConversation extends Equatable {
       totalCost: totalCost,
       spareBrand: spareBrand,
       sparePhotoUrl: sparePhotoUrl,
+      sparePhotoUrls: sparePhotoUrls,
+      requestChangedSinceQuote: requestChangedSinceQuote,
       storeLogoUrl: storeLogoUrl,
       storeUserId: storeUserId,
       storeId: storeId,
@@ -237,6 +278,7 @@ class ChatConversation extends Equatable {
         lastMessageIsFromMe,
         unreadCount,
         lastMessageAt,
+        createdAt,
         offerId,
         offerStatus,
         searchMatchId,
@@ -256,6 +298,8 @@ class ChatConversation extends Equatable {
         totalCost,
         spareBrand,
         sparePhotoUrl,
+        sparePhotoUrls,
+        requestChangedSinceQuote,
         storeLogoUrl,
         storeUserId,
         storeId,

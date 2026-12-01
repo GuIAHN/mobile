@@ -1,3 +1,4 @@
+import '../../../../shared/refresh/app_data_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,9 +8,6 @@ import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../domain/entities/my_review_status.dart';
-import '../../../purchases/presentation/providers/purchases_providers.dart';
-import '../../../chat/presentation/providers/chat_providers.dart';
-import '../../../home/presentation/providers/home_providers.dart';
 import '../providers/reviews_providers.dart';
 import 'star_rating_input.dart';
 
@@ -17,6 +15,7 @@ class WriteReviewBottomSheet extends ConsumerStatefulWidget {
   final String? targetId;
   final String? conversationId;
   final String? offerId;
+  final ReviewTargetProfile? targetProfile;
   final String providerName;
   final MyReviewStatus? initialStatus;
   final bool readOnly;
@@ -26,6 +25,7 @@ class WriteReviewBottomSheet extends ConsumerStatefulWidget {
     this.targetId,
     this.conversationId,
     this.offerId,
+    this.targetProfile,
     this.providerName = 'este proveedor',
     this.initialStatus,
     this.readOnly = false,
@@ -45,8 +45,16 @@ class WriteReviewBottomSheet extends ConsumerStatefulWidget {
 
 class _WriteReviewBottomSheetState
     extends ConsumerState<WriteReviewBottomSheet> {
-  MyReviewKey get _reviewKey =>
-      (targetId: widget.targetId!, offerId: widget.offerId);
+  ReviewTargetProfile get _targetProfile =>
+      widget.targetProfile ??
+      (widget.offerId == null
+          ? ReviewTargetProfile.mechanic
+          : ReviewTargetProfile.store);
+  MyReviewKey get _reviewKey => (
+        targetId: widget.targetId!,
+        offerId: widget.offerId,
+        profile: _targetProfile
+      );
 
   int _rating = 0;
   bool _initialized = false;
@@ -85,28 +93,25 @@ class _WriteReviewBottomSheetState
     if (success && mounted) {
       final targetId = widget.targetId;
       if (targetId != null && targetId.isNotEmpty) {
-        ref.invalidate(reviewsProvider(targetId));
+        ref.invalidate(
+            reviewsProvider(ReviewTarget(targetId, _reviewKey.profile)));
         ref.invalidate(myReviewProvider(_reviewKey));
       }
       // This sheet is shared by pending reviews, chat and provider profiles.
       // Invalidate once here so every successful entry point refreshes the
       // badge/gate without requiring caller-specific duplicate requests.
       ref.invalidate(pendingReviewsProvider);
-      ref.invalidate(consumerPurchasesProvider);
-      ref.invalidate(requestDetailProvider);
-      ref.invalidate(consumerRequestsProvider);
-      ref.invalidate(myConversationsProvider);
-      ref.invalidate(chatConversationsProvider);
-      ref.invalidate(providerDetailProvider);
-      ref.invalidate(homeItemsProvider);
-      ref.invalidate(paginatedProvidersProvider);
-      ref.invalidate(homeTopProvidersProvider);
+      ref
+          .read(appDataRefreshProvider.notifier)
+          .refresh({AppDataArea.purchases});
+      ref.read(appDataRefreshProvider.notifier).refresh({
+        AppDataArea.purchases,
+        AppDataArea.requests,
+        AppDataArea.providerDirectory,
+      });
       final conversationId = widget.conversationId;
       if (conversationId != null && conversationId.isNotEmpty) {
-        ref.invalidate(chatConversationDetailsProvider(conversationId));
         await markStoreReviewHandled(ref, conversationId);
-      } else {
-        ref.invalidate(chatConversationDetailsProvider);
       }
       if (!mounted) return;
       context.pop(true);
@@ -211,6 +216,14 @@ class _WriteReviewBottomSheetState
                     style: AppTypography.bodySm,
                     textAlign: TextAlign.center,
                   ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                      _targetProfile == ReviewTargetProfile.store
+                          ? 'Valoración de la tienda'
+                          : 'Valoración del servicio mecánico',
+                      key: const Key('review-target-context'),
+                      style: AppTypography.label,
+                      textAlign: TextAlign.center),
                   const SizedBox(height: AppSpacing.xl3),
                   Center(
                     child: StarRatingInput(
@@ -291,13 +304,19 @@ class _WriteReviewBottomSheetState
                       ),
                     ],
                     const SizedBox(height: AppSpacing.lg),
-                    SizedBox(
-                      height: AppSpacing.buttonHeightLg,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: AppSpacing.buttonHeightLg,
+                      ),
                       child: ElevatedButton(
                         onPressed: _rating > 0 && !submitState.isLoading
                             ? () => _submitReview(status)
                             : null,
                         style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: AppSpacing.lg,
+                          ),
                           backgroundColor: AppColors.primary,
                           foregroundColor: AppColors.textOnPrimary,
                           disabledBackgroundColor: AppColors.disabledBackground,
@@ -320,6 +339,7 @@ class _WriteReviewBottomSheetState
                                 status.hasReviewed
                                     ? 'GUARDAR CAMBIOS'
                                     : 'PUBLICAR RESEÑA',
+                                textAlign: TextAlign.center,
                                 style: AppTypography.label.copyWith(
                                   color: _rating > 0
                                       ? Colors.white

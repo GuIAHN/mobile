@@ -4,7 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:guiautomotriz_mobile/features/home/presentation/widgets/provider_dashboard/provider_dashboard_view.dart';
+import 'package:guiautomotriz_mobile/features/reports/presentation/widgets/provider_dashboard/provider_dashboard_view.dart';
 import 'package:guiautomotriz_mobile/features/reports/domain/entities/store_dashboard.dart';
 import 'package:guiautomotriz_mobile/features/reports/presentation/providers/reports_provider.dart';
 

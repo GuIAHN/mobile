@@ -1,3 +1,5 @@
+import '../widgets/offer_updated_notice.dart';
+import '../widgets/quoted_request_comparison.dart';
 import '../widgets/edit_request_dialog.dart';
 import '../../../../shared/photos/request_photo_gallery.dart';
 import 'package:flutter/material.dart';
@@ -18,7 +20,8 @@ import '../../../../core/router/route_names.dart';
 import '../providers/chat_providers.dart';
 import '../widgets/chat_conversation_card.dart';
 import '../../domain/entities/chat_thread.dart';
-import '../../../home/presentation/providers/home_providers.dart';
+import '../../domain/entities/chat_conversation.dart';
+import '../../../../core/session/main_navigation_state.dart';
 import '../../../../shared/widgets/skeleton_loader.dart';
 import '../../../../shared/widgets/staggered_entrance.dart';
 import '../../../../shared/utils/subcategory_presentation.dart';
@@ -27,10 +30,14 @@ enum _SortOption { recent, priceAsc, distanceAsc }
 
 class ChatThreadDetailPage extends ConsumerStatefulWidget {
   final String threadId;
+  final String? updatedOfferId;
+  final List<String> updatedFields;
 
   const ChatThreadDetailPage({
     super.key,
     required this.threadId,
+    this.updatedOfferId,
+    this.updatedFields = const [],
   });
 
   @override
@@ -41,6 +48,16 @@ class ChatThreadDetailPage extends ConsumerStatefulWidget {
 class _ChatThreadDetailPageState extends ConsumerState<ChatThreadDetailPage> {
   _SortOption _currentSort = _SortOption.recent;
   RequestUnavailableFailure? _unavailableFailure;
+
+  String _conversationPath(String id, {String? offerId}) =>
+      widget.updatedOfferId == null ||
+              (widget.updatedOfferId != 'true' &&
+                  widget.updatedOfferId != offerId)
+          ? RouteNames.chatConversationPath(id)
+          : Uri(path: RouteNames.chatConversationPath(id), queryParameters: {
+              'offerUpdated': widget.updatedOfferId!,
+              'changed': widget.updatedFields.join(','),
+            }).toString();
 
   bool _availabilityRefreshScheduled = false;
 
@@ -108,7 +125,7 @@ class _ChatThreadDetailPageState extends ConsumerState<ChatThreadDetailPage> {
   void initState() {
     super.initState();
     Future.microtask(() {
-      ref.invalidate(chatConversationsProvider(widget.threadId));
+      if (mounted) ref.invalidate(chatConversationsProvider(widget.threadId));
     });
   }
 
@@ -118,6 +135,7 @@ class _ChatThreadDetailPageState extends ConsumerState<ChatThreadDetailPage> {
     final isStore = currentRole == UserRole.store;
     final detailKey = _detailKey(currentRole);
     final requestAsync = ref.watch(requestDetailProvider(detailKey));
+    final editingEnabled = ref.watch(requestEditingEnabledProvider(detailKey));
     final availabilityFailure = _unavailableFailure ??
         _knownUnavailable(requestAsync.valueOrNull, isStore);
     if (availabilityFailure != null &&
@@ -191,7 +209,8 @@ class _ChatThreadDetailPageState extends ConsumerState<ChatThreadDetailPage> {
                         ),
                 ),
 
-                if (requestAsync.valueOrNull case final thread?)
+                if (requestAsync.valueOrNull case final thread?
+                    when !isStore || !thread.requestChangedSinceQuote)
                   SliverToBoxAdapter(
                       child: Padding(
                           padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
@@ -202,17 +221,12 @@ class _ChatThreadDetailPageState extends ConsumerState<ChatThreadDetailPage> {
                                       if (thread.fotoUrl != null)
                                         thread.fotoUrl!
                                     ],
-                              onEdit: !isStore &&
-                                      thread.isOpen &&
-                                      !thread.isExpired &&
-                                      thread.quotesCount == 0 &&
-                                      !thread.hasOffer &&
-                                      (thread.expiresAt == null ||
-                                          thread.expiresAt!
-                                              .isAfter(DateTime.now()))
+                              showEditAction: !isStore,
+                              onEdit: !isStore && editingEnabled
                                   ? () async {
                                       await EditRequestDialog.show(
-                                          context, thread);
+                                          context, thread,
+                                          requestKey: detailKey);
                                       if (!mounted) return;
                                       ref.invalidate(
                                           requestDetailProvider(detailKey));
@@ -222,6 +236,24 @@ class _ChatThreadDetailPageState extends ConsumerState<ChatThreadDetailPage> {
                                     }
                                   : null))),
 
+                if (isStore &&
+                    requestAsync.valueOrNull?.requestChangedSinceQuote == true)
+                  SliverToBoxAdapter(
+                      child: Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+                          child: QuotedRequestComparison(
+                              request: requestAsync.valueOrNull!))),
+                if (widget.updatedOfferId != null)
+                  SliverToBoxAdapter(
+                      child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: OfferUpdatedNotice(
+                              fields: widget.updatedFields,
+                              loading: conversationsAsync.isLoading,
+                              failed: conversationsAsync.hasError,
+                              onRetry: () => ref.invalidate(
+                                  chatConversationsProvider(
+                                      widget.threadId))))),
                 if (availabilityFailure == null) ...[
                   // 2. Filtro y conteo, inmediatamente después de la cabecera.
                   SliverToBoxAdapter(
@@ -304,7 +336,7 @@ class _ChatThreadDetailPageState extends ConsumerState<ChatThreadDetailPage> {
                       sortedConversations.sort((a, b) {
                         switch (_currentSort) {
                           case _SortOption.recent:
-                            return b.lastMessageAt.compareTo(a.lastMessageAt);
+                            return ChatConversation.compareRecent(a, b);
                           case _SortOption.priceAsc:
                             if (!a.hasQuote && !b.hasQuote) return 0;
                             if (!a.hasQuote) return 1;
@@ -340,8 +372,9 @@ class _ChatThreadDetailPageState extends ConsumerState<ChatThreadDetailPage> {
                                   onTap: () async {
                                     if (isStore) {
                                       context.push(
-                                        RouteNames.chatConversationPath(
-                                            conv.id),
+                                        _conversationPath(
+                                            conv.realtimeConversationId,
+                                            offerId: conv.offerId ?? conv.id),
                                       );
                                     } else {
                                       showDialog(
@@ -352,10 +385,9 @@ class _ChatThreadDetailPageState extends ConsumerState<ChatThreadDetailPage> {
                                                 color: AppColors.primary)),
                                       );
 
-                                      final repo =
-                                          ref.read(chatRepositoryProvider);
-                                      final res = await repo
-                                          .startChatFromOffer(conv.id);
+                                      final startChat = ref.read(
+                                          startChatFromOfferUseCaseProvider);
+                                      final res = await startChat(conv.id);
 
                                       if (context.mounted) {
                                         Navigator.of(context).pop();
@@ -372,9 +404,10 @@ class _ChatThreadDetailPageState extends ConsumerState<ChatThreadDetailPage> {
                                         (realConversationId) {
                                           if (context.mounted) {
                                             context.push(
-                                              RouteNames.chatConversationPath(
-                                                realConversationId,
-                                              ),
+                                              _conversationPath(
+                                                  realConversationId,
+                                                  offerId:
+                                                      conv.offerId ?? conv.id),
                                             );
                                           }
                                         },

@@ -16,6 +16,22 @@ void main() {
               requestOptions: request, statusCode: status, data: body)));
     }
 
+    for (final nested in [false, true]) {
+      final price = {'reason': 'OFFER_PRICE_CHANGED', 'totalCost': '39.05'};
+      final mapped = failure(409, nested ? {'data': price} : price);
+      expect(mapped, const OfferPriceChangedFailure(totalCost: 39.05));
+      final limit = {'reason': 'UPLOAD_RATE_LIMITED'};
+      expect(failure(429, nested ? {'data': limit} : limit),
+          isA<UploadRateLimitedFailure>());
+      final history = {'reason': 'PHOTO_HISTORY_FULL'};
+      expect(failure(422, nested ? {'data': history} : history),
+          isA<RequestPhotoHistoryFullFailure>());
+    }
+    expect(
+        failure(409, {
+          'data': {'reason': 'OFFER_PRICE_CHANGED', 'totalCost': 'NaN'}
+        }),
+        const OfferPriceChangedFailure());
     expect(failure(409, {'reason': 'SEARCH_REQUEST_NOT_EDITABLE'}),
         isA<RequestNotEditableFailure>());
     expect(

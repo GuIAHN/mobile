@@ -32,6 +32,12 @@
 - Un fondo detrás del icono solo se permite cuando comunica un estado funcional: selección, error, marcador de mapa o identidad de marca.
 - Los iconos Material existentes se migran progresivamente. Las pantallas nuevas deben usar `AppIcons`.
 
+### Pictogramas del selector de perfiles
+- Por la referencia visual solicitada para Tienda/Taller, este selector utiliza dos pictogramas sólidos Font Awesome Free: `shop` y `user-gear`, mediante `BusinessProfilePictogram` en `core/theme/`.
+- Son SVG monocromos de 32 dp, con su atribución original y licencia conservadas. El selector usa dos opciones blancas, contorno gris y altura mínima de 80 dp. El perfil activo se identifica con contorno fino azul `AppColors.profileBadge` y el texto «Activo», sin fondo naranja.
+- Con texto normal, los pictogramas acompañan al nombre. Con texto ampliado pueden pasar encima para conservar los nombres completos; las dos opciones mantienen la misma altura y crecen con su contenido. La verificación se muestra dentro de Taller.
+- Esta excepción se limita a las ilustraciones del selector; los controles y el resto de la aplicación mantienen Lucide.
+
 ## 3. COMPONENTES
 
 ### Scaffold
@@ -77,6 +83,10 @@
 ### Bottom sheets (para selects)
 - borderRadius superior: 28. Handle gris de 40x4 centrado arriba.
 - Título 18px w800 centrado. Ítem seleccionado: naranja w700 + check_circle.
+
+### Etiqueta del perfil en Home
+- Fondo azul profundo `AppColors.profileBadge` (#1565C0), coordinado con el vehículo del encabezado, y texto blanco. Cambio solicitado expresamente para esta etiqueta; no cambia los CTA naranjas.
+- Texto de lectura únicamente: no abre el selector. El cambio manual permanece en Perfil.
 
 ## 4. INTERACCIÓN
 - Botones CTA inician deshabilitados y se activan cuando el formulario es válido.

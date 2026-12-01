@@ -42,6 +42,8 @@ void main() {
     String subcategory = 'Pastillas de freno',
     bool subcategoryIsCatchAll = false,
     String? categoryName,
+    int quotesCount = 0,
+    DateTime? expiresAt,
     bool isOpen = true,
     bool isExpired = false,
   }) =>
@@ -68,6 +70,8 @@ void main() {
         conversationId: conversationId,
         fotoUrl: fotoUrl,
         photoUrls: photoUrls,
+        quotesCount: quotesCount,
+        expiresAt: expiresAt,
         isOpen: isOpen,
         isExpired: isExpired,
       );
@@ -93,6 +97,8 @@ void main() {
     List<ChatThread>? listThreads,
     Future<ChatThread?> Function()? loadDetail,
     VoidCallback? onLoadStoreList,
+    String? updatedOfferId,
+    void Function(Uri)? onChatOpened,
   }) {
     final router = GoRouter(
       initialLocation: '/sales/request-1',
@@ -116,11 +122,16 @@ void main() {
           path: '/sales/:requestId',
           builder: (_, state) => ChatThreadDetailPage(
             threadId: state.pathParameters['requestId']!,
+            updatedOfferId: updatedOfferId,
+            updatedFields: const ['price'],
           ),
         ),
         GoRoute(
           path: '/chats/:conversationId',
-          builder: (_, __) => const Scaffold(body: Text('Chat abierto')),
+          builder: (_, state) {
+            onChatOpened?.call(state.uri);
+            return const Scaffold(body: Text('Chat abierto'));
+          },
         ),
       ],
     );
@@ -165,6 +176,94 @@ void main() {
         ),
       ),
     );
+  }
+
+  for (final state in [
+    'quoted',
+    'bought',
+    'delivered',
+    'cancelled',
+    'closed',
+    'expired',
+    'pastDate'
+  ]) {
+    testWidgets('request edit availability: $state', (tester) async {
+      final request = thread('request-1',
+          quotesCount: 2,
+          hasOffer: state == 'quoted' ||
+              state == 'bought' ||
+              state == 'delivered' ||
+              state == 'cancelled',
+          offerStatus: switch (state) {
+            'bought' => 'BOUGHT',
+            'delivered' => 'DELIVERED',
+            'cancelled' => 'CANCELLED',
+            _ => 'SENT'
+          },
+          isOpen: state != 'closed' && state != 'cancelled',
+          isExpired: state == 'expired',
+          expiresAt:
+              state == 'pastDate' ? DateTime.utc(2020) : DateTime.utc(2099));
+      await tester.pumpWidget(subject(
+          repository: _MockChatRepository(),
+          threads: [request],
+          role: UserRole.consumer));
+      await tester.pumpAndSettle();
+      final action = find.byKey(const Key('edit-request'));
+      expect(action, findsOneWidget);
+      final button = tester.widget(action);
+      final enabled = button is IconButton
+          ? button.onPressed != null
+          : (button as TextButton).onPressed != null;
+      expect(enabled, state == 'quoted');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final selected in ['offer-a', 'offer-b']) {
+    testWidgets('offer update context follows only its own offer: $selected',
+        (tester) async {
+      final repository = _MockChatRepository();
+      when(() => repository.startChatFromOffer(selected))
+          .thenAnswer((_) async => Right('chat-$selected'));
+      Uri? opened;
+      final offers = [
+        for (final id in ['offer-a', 'offer-b'])
+          ChatConversation(
+              id: id,
+              threadId: 'request-1',
+              offerId: id,
+              participantName: id,
+              lastMessage: '',
+              unreadCount: 0,
+              lastMessageAt: DateTime.utc(2026),
+              hasQuote: true,
+              offerStatus: 'SENT',
+              price: 50)
+      ];
+      await tester.pumpWidget(subject(
+          repository: repository,
+          threads: [thread('request-1')],
+          role: UserRole.consumer,
+          conversations: offers,
+          updatedOfferId: 'offer-a',
+          onChatOpened: (uri) => opened = uri));
+      await tester.pumpAndSettle();
+      final card = find.byKey(ValueKey('offer-$selected'));
+      await tester.scrollUntilVisible(card, 200,
+          scrollable: find.byType(Scrollable).first);
+      final openOffer = find.descendant(
+          of: card,
+          matching: find.widgetWithText(ElevatedButton, 'Ver cotización'));
+      await tester.ensureVisible(openOffer);
+      await tester.pumpAndSettle();
+      await tester.tap(openOffer);
+      await tester.pumpAndSettle();
+      expect(opened!.path, '/chats/chat-$selected');
+      expect(opened!.queryParameters['offerUpdated'],
+          selected == 'offer-a' ? 'offer-a' : null);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets('never substitutes another request for a missing deep link',

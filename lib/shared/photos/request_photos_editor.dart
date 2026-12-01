@@ -60,6 +60,19 @@ class _RequestPhotosEditorState extends State<RequestPhotosEditor> {
     }
   }
 
+  Widget _thumbnail(RequestPhotoDraft photo) => ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: SizedBox(
+          width: 72,
+          height: 72,
+          child: photo.file != null && !kIsWeb
+              ? Image.file(File(photo.file!.path),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) =>
+                      const AppLineIcon(AppIcons.catalog))
+              : RequestPhotoImage(
+                  url: photo.file?.path ?? photo.url!, fit: BoxFit.cover)));
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: widget.controller,
@@ -78,19 +91,7 @@ class _RequestPhotosEditorState extends State<RequestPhotosEditor> {
                 child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: SizedBox(
-                              width: 72,
-                              height: 72,
-                              child: photo.file != null && !kIsWeb
-                                  ? Image.file(File(photo.file!.path),
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) =>
-                                          const AppLineIcon(AppIcons.catalog))
-                                  : RequestPhotoImage(
-                                      url: photo.file?.path ?? photo.url!,
-                                      fit: BoxFit.cover))),
+                      _thumbnail(photo),
                       const SizedBox(width: 12),
                       Expanded(
                           child: Column(
@@ -148,6 +149,33 @@ class _RequestPhotosEditorState extends State<RequestPhotosEditor> {
                       size: AppIconSize.action),
                   label: Text(_picking ? 'Abriendo fotos…' : 'Agregar fotos')),
             ),
+          if (widget.controller.removedPhotos.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text('Fotos retiradas en esta edición', style: AppTypography.label),
+            Text('Puedes restaurarlas sin volver a cargarlas.',
+                style: AppTypography.bodySm),
+            for (final (index, photo)
+                in widget.controller.removedPhotos.indexed)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Row(children: [
+                  _thumbnail(photo),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: OutlinedButton(
+                    onPressed: widget.controller.canAdd
+                        ? () => widget.controller.restore(photo)
+                        : null,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.textPrimary,
+                      textStyle: AppTypography.label,
+                      minimumSize: const Size(48, 48),
+                    ),
+                    child: Text('Restaurar foto retirada ${index + 1}'),
+                  )),
+                ]),
+              ),
+          ],
           if (_error != null)
             Semantics(
                 liveRegion: true,

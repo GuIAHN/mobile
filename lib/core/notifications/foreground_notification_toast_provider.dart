@@ -5,7 +5,7 @@ import '../providers/current_user_provider.dart';
 import '../../shared/utils/buyer_identity.dart';
 import 'notification_provider.dart';
 import 'notification_type.dart';
-import '../../features/notifications/services/notification_route_resolver.dart';
+import 'notification_route_resolver.dart';
 
 /// Escucha global del evento `notification.new` (WebSocket) para mostrar el
 /// toast interno [AppNotificationToast] cuando la app está en foreground.
@@ -50,6 +50,9 @@ final foregroundNotificationToastProvider = Provider<void>((ref) {
           message: mensaje,
           sourceId: (data['id'] ?? data['_id'])?.toString(),
           destinationPath: destinationPath,
+          targetProfile: NotificationRouteResolver.requiredProfile(
+                  type: tipo, data: payload)
+              ?.value,
         );
   });
 

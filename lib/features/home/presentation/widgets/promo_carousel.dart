@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../domain/entities/promo.dart';
+import '../../../../core/domain/entities/promo.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../ads/presentation/providers/ads_provider.dart';
+import '../../../../core/di/promo_tracking_dependencies.dart';
 
 @visibleForTesting
 Uri? externalAdUri(String? rawUrl) {
@@ -43,9 +43,7 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> {
     // Rastreo de la primera impresión al cargar
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.promos.isNotEmpty) {
-        ref
-            .read(adTrackerProvider.notifier)
-            .trackImpression(widget.promos[0].id);
+        ref.read(promoTrackingProvider).trackImpression(widget.promos[0].id);
       }
     });
   }
@@ -114,7 +112,7 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> {
               // Rastrear impresión de la página actual
               if (widget.promos.isNotEmpty) {
                 ref
-                    .read(adTrackerProvider.notifier)
+                    .read(promoTrackingProvider)
                     .trackImpression(widget.promos[index].id);
               }
             },
@@ -168,7 +166,7 @@ class _BannerCard extends ConsumerWidget {
     Future<void> openAd() async {
       if (destination == null) return;
 
-      ref.read(adTrackerProvider.notifier).trackClick(promo.id);
+      ref.read(promoTrackingProvider).trackClick(promo.id);
 
       try {
         final opened = await launchUrl(

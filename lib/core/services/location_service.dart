@@ -1,3 +1,5 @@
+import '../session/profile_generation_provider.dart';
+import '../session/session_generation_provider.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,17 +7,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Provider para exponer el servicio de ubicación.
 final locationServiceProvider = Provider<LocationService>((ref) {
   return LocationService();
-});
+}, dependencies: [profileGenerationProvider, sessionGenerationProvider]);
 
 /// Indica si el usuario tiene la búsqueda por ubicación activa.
 final isLocationSharedProvider = StateProvider<bool>((ref) {
   return false;
-});
+}, dependencies: [profileGenerationProvider, sessionGenerationProvider]);
 
 /// Indica si ya terminó la comprobación inicial de ubicación del Home.
 final isLocationCheckCompleteProvider = StateProvider<bool>((ref) {
   return false;
-});
+}, dependencies: [profileGenerationProvider, sessionGenerationProvider]);
 
 /// Servicio encargado de la interacción directa con el plugin de geolocalización.
 class LocationService {
@@ -138,4 +140,8 @@ final userLocationProvider =
     StateNotifierProvider<UserLocationNotifier, AsyncValue<Position?>>((ref) {
   final service = ref.watch(locationServiceProvider);
   return UserLocationNotifier(service);
-});
+}, dependencies: [
+  profileGenerationProvider,
+  locationServiceProvider,
+  sessionGenerationProvider
+]);

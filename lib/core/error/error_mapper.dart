@@ -80,6 +80,27 @@ class ErrorMapper {
         final details =
             body is Map && body['data'] is Map ? body['data'] : body;
         final reason = details is Map ? details['reason'] : null;
+        const sellerReasons = {
+          'SELLER_NAME_TAKEN': SellerFailureReason.nameTaken,
+          'SELLER_LIMIT_REACHED': SellerFailureReason.limitReached,
+          'SELLER_NOT_AVAILABLE': SellerFailureReason.notAvailable,
+          'SELLER_LOCKED': SellerFailureReason.locked,
+        };
+        if (sellerReasons.containsKey(reason)) {
+          return SellerFailure(sellerReasons[reason]!);
+        }
+        if (statusCode == 429 && reason == 'UPLOAD_RATE_LIMITED') {
+          return const UploadRateLimitedFailure();
+        }
+        if (statusCode == 409 && reason == 'OFFER_PRICE_CHANGED') {
+          final total = double.tryParse(details['totalCost']?.toString() ?? '');
+          return OfferPriceChangedFailure(
+              totalCost:
+                  total != null && total.isFinite && total >= 0 ? total : null);
+        }
+        if (statusCode == 422 && reason == 'PHOTO_HISTORY_FULL') {
+          return const RequestPhotoHistoryFullFailure();
+        }
         if (statusCode == 409 && reason == 'SEARCH_REQUEST_NOT_EDITABLE') {
           return const RequestNotEditableFailure();
         }
@@ -168,6 +189,9 @@ class ErrorMapper {
   static String parseErrorMessage(String originalMessage) {
     final lower = originalMessage.toLowerCase();
 
+    if (lower.contains('offer can no longer be edited')) {
+      return 'Esta oferta cambió de estado y ya no se puede editar.';
+    }
     if (lower.contains('unitprice') || lower.contains('price per unit')) {
       return 'Ingresa un precio por unidad válido, con un máximo de dos decimales.';
     }

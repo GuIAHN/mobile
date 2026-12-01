@@ -8,7 +8,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/domain/enums/service_type.dart';
 import '../../domain/entities/home_filters.dart';
 import '../../domain/entities/sort_option.dart';
-import '../../../catalog/presentation/providers/catalog_providers.dart';
+import '../../../../shared/catalog/presentation/providers/catalog_providers.dart';
 import '../../../../shared/widgets/app_chip.dart';
 
 class FiltersSheet extends ConsumerStatefulWidget {

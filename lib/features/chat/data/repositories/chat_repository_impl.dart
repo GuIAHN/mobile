@@ -97,22 +97,28 @@ class ChatRepositoryImpl implements ChatRepository {
   @override
   Future<Either<Failure, ChatConversation>> createQuote({
     required String threadId,
+    String? sellerId,
     String? searchMatchId,
     double? price,
     double? unitPrice,
     double? deliveryCost,
     String? brand,
     String? photoPath,
+    List<String>? sparePhotoUrls,
+    String? message,
   }) async {
     try {
       final conversation = await remoteDataSource.createQuote(
         threadId: threadId,
+        sellerId: sellerId,
         searchMatchId: searchMatchId,
         price: price,
         unitPrice: unitPrice,
         deliveryCost: deliveryCost,
         brand: brand,
         photoPath: photoPath,
+        sparePhotoUrls: sparePhotoUrls,
+        message: message,
       );
       return Right(conversation);
     } catch (e) {
@@ -129,6 +135,8 @@ class ChatRepositoryImpl implements ChatRepository {
     double? deliveryCost,
     String? brand,
     String? photoPath,
+    List<String>? sparePhotoUrls,
+    String? message,
   }) async {
     try {
       await remoteDataSource.quoteOffer(
@@ -139,6 +147,8 @@ class ChatRepositoryImpl implements ChatRepository {
         deliveryCost: deliveryCost,
         brand: brand,
         photoPath: photoPath,
+        sparePhotoUrls: sparePhotoUrls,
+        message: message,
       );
       return const Right(null);
     } catch (e) {
@@ -181,9 +191,10 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
-  Future<Either<Failure, void>> buyOffer(String offerId) async {
+  Future<Either<Failure, void>> buyOffer(String offerId,
+      {required double expectedTotal}) async {
     try {
-      await remoteDataSource.buyOffer(offerId);
+      await remoteDataSource.buyOffer(offerId, expectedTotal: expectedTotal);
       return const Right(null);
     } catch (e) {
       return Left(ErrorMapper.map(e));

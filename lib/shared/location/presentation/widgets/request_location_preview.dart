@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -13,6 +17,8 @@ class RequestLocationPreview extends StatefulWidget {
   final VoidCallback onTap;
   final bool isLocating;
   final String? errorMessage;
+  final double? radiusMeters;
+  final Widget? radiusControl;
 
   const RequestLocationPreview({
     super.key,
@@ -20,6 +26,8 @@ class RequestLocationPreview extends StatefulWidget {
     required this.onTap,
     this.isLocating = false,
     this.errorMessage,
+    this.radiusMeters,
+    this.radiusControl,
   });
 
   @override
@@ -27,6 +35,25 @@ class RequestLocationPreview extends StatefulWidget {
 }
 
 class _RequestLocationPreviewState extends State<RequestLocationPreview> {
+  final _radiusPanelKey = GlobalKey();
+  double _radiusPanelHeight = 148;
+  bool _measurementQueued = false;
+
+  void _measureRadiusPanel() {
+    if (_measurementQueued) return;
+    _measurementQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measurementQueued = false;
+      if (!mounted) return;
+      final box = _radiusPanelKey.currentContext?.findRenderObject();
+      if (box is RenderBox &&
+          box.hasSize &&
+          (box.size.height - _radiusPanelHeight).abs() > 1) {
+        setState(() => _radiusPanelHeight = box.size.height);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final selection = widget.selection;
@@ -39,6 +66,127 @@ class _RequestLocationPreviewState extends State<RequestLocationPreview> {
             ? widget.errorMessage ?? 'Elegir ubicación para esta solicitud'
             : 'Cambiar ubicación para esta solicitud. Ubicación actual: '
                 '${selection.displayLabel}. ${selection.sourceLabel}';
+
+    if (widget.radiusControl != null) {
+      _measureRadiusPanel();
+      final mapHeight = math.max(400.0, _radiusPanelHeight + 220);
+      final radiusPanel = NotificationListener<SizeChangedLayoutNotification>(
+        onNotification: (_) {
+          _measureRadiusPanel();
+          return true;
+        },
+        child: SizeChangedLayoutNotifier(
+          child: Material(
+            key: _radiusPanelKey,
+            color: AppColors.surface,
+            elevation: 4,
+            shadowColor: Colors.black.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: widget.radiusControl!,
+            ),
+          ),
+        ),
+      );
+      return Material(
+        key: const Key('request-location-preview'),
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (selection == null) ...[
+              Semantics(
+                button: true,
+                label: semanticsLabel,
+                excludeSemantics: true,
+                child: InkWell(
+                  onTap: widget.onTap,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: emptyHeight),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: _EmptyMapPreview(
+                          isLocating: widget.isLocating,
+                          errorMessage: widget.errorMessage),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(padding: const EdgeInsets.all(12), child: radiusPanel),
+            ] else ...[
+              SizedBox(
+                height: mapHeight,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: GuiaMap(
+                        point: LatLng(selection.latitude, selection.longitude),
+                        height: double.infinity,
+                        borderRadius: 0,
+                        interactive: false,
+                        showCoordinateLabel: false,
+                        // Reserve the floating control and Google attribution.
+                        mapPadding:
+                            EdgeInsets.only(bottom: _radiusPanelHeight + 36),
+                        radiusMeters: widget.radiusMeters,
+                      ),
+                    ),
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      bottom: 12,
+                      child: PointerInterceptor(
+                          intercepting: kIsWeb, child: radiusPanel),
+                    ),
+                  ],
+                ),
+              ),
+              Semantics(
+                button: true,
+                label: semanticsLabel,
+                excludeSemantics: true,
+                child: InkWell(
+                  onTap: widget.onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
+                    child: Row(
+                      children: [
+                        const AppLineIcon(AppIcons.location,
+                            size: AppIconSize.action,
+                            color: AppColors.textPrimary),
+                        const SizedBox(width: 10),
+                        Expanded(
+                            child: Text(selection.displayLabel,
+                                style: AppTypography.bodySm
+                                    .copyWith(color: AppColors.textPrimary))),
+                        const SizedBox(width: 8),
+                        if (textScale <= 1.5) ...[
+                          Text('Cambiar',
+                              style: AppTypography.bodySm.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary)),
+                          const SizedBox(width: 8),
+                        ],
+                        const AppLineIcon(AppIcons.edit,
+                            size: AppIconSize.action,
+                            color: AppColors.textPrimary),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
 
     return Semantics(
       button: true,

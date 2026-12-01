@@ -24,6 +24,8 @@ void main() {
   testWidgets('store reveals the buyer only after a confirmed detail response',
       (tester) async {
     final repository = _MockChatRepository();
+    when(() => repository.getRequestDetail(any(), role: UserRole.store))
+        .thenAnswer((_) async => const Left(NotFoundFailure()));
     final socket = _MockSocketService();
     final offers = StreamController<Map<String, dynamic>>.broadcast();
     addTearDown(offers.close);
@@ -97,6 +99,8 @@ void main() {
   testWidgets('submits delivery only once while the first request is pending',
       (tester) async {
     final repository = _MockChatRepository();
+    when(() => repository.getRequestDetail(any(), role: UserRole.store))
+        .thenAnswer((_) async => const Left(NotFoundFailure()));
     final socket = _MockSocketService();
     final delivery = Completer<Either<Failure, void>>();
     final details = ChatConversation(
@@ -167,6 +171,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final repository = _MockChatRepository();
+    when(() => repository.getRequestDetail(any(), role: UserRole.store))
+        .thenAnswer((_) async => const Left(NotFoundFailure()));
     final socket = _MockSocketService();
     final details = ChatConversation(
       id: 'conversation-1',
@@ -277,6 +283,8 @@ void main() {
   testWidgets('a sold request blocks quoting even if refreshed chat is stale',
       (tester) async {
     final repository = _MockChatRepository();
+    when(() => repository.getRequestDetail(any(), role: UserRole.store))
+        .thenAnswer((_) async => const Left(NotFoundFailure()));
     final socket = _MockSocketService();
     final details = ChatConversation(
       id: 'conversation-1',
@@ -327,6 +335,8 @@ void main() {
               deliveryCost: any(named: 'deliveryCost'),
               brand: any(named: 'brand'),
               photoPath: any(named: 'photoPath'),
+              sparePhotoUrls: any(named: 'sparePhotoUrls'),
+              message: any(named: 'message'),
             ))
         .thenAnswer((_) async => const Left(RequestUnavailableFailure(
             RequestUnavailableReason.soldByAnotherStore)));
@@ -370,7 +380,10 @@ void main() {
     await tester.tap(find.text('ENVIAR OFERTA'));
     await tester.pumpAndSettle();
     expect(find.text('Esta solicitud ya fue vendida por otra tienda.'),
-        findsOneWidget);
+        findsWidgets);
+    await tester.ensureVisible(find.byKey(const Key('close-quote-sheet')));
+    await tester.tap(find.byKey(const Key('close-quote-sheet')));
+    await tester.pumpAndSettle();
     expect(find.text('Cotizar'), findsNothing);
     expect(find.text('Declinar'), findsNothing);
     expect(find.text('CONSULTA ABIERTA'), findsNothing);

@@ -1,72 +1,14 @@
+import '../../../../core/di/auth_dependencies.dart';
+export '../../../../core/di/auth_dependencies.dart';
+import '../../../../core/di/profile_dependencies.dart';
+export '../../../../core/di/profile_dependencies.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'auth_state.dart';
+import '../../../../core/session/auth_state.dart';
+import '../../../../core/session/profile_transport_gate.dart';
 import 'auth_notifier.dart';
 export 'auth_notifier.dart';
-import '../../../../core/network/dio_client.dart';
 import '../../../../core/services/socket_service.dart';
-import '../../../../core/storage/secure_storage.dart';
-import '../../../../core/network/token_refresh_coordinator.dart';
-import '../../data/datasources/auth_remote_datasource.dart';
-import '../../data/repositories/auth_repository_impl.dart';
-import '../../domain/repositories/auth_repository.dart';
-import '../../domain/usecases/change_password_usecase.dart';
-import '../../domain/usecases/forgot_password_usecase.dart';
-import '../../domain/usecases/login_usecase.dart';
-import '../../domain/usecases/register_usecase.dart';
-import '../../domain/usecases/reset_password_usecase.dart';
-import '../../domain/usecases/update_profile_usecase.dart';
-import '../../domain/usecases/upload_avatar_usecase.dart';
-
-// ── Infrastructure ──────────────────────────────────────────────────────────
-
-/// Provider for the remote auth datasource.
-final authRemoteDataSourceProvider = Provider<AuthRemoteDataSource>((ref) {
-  final client = ref.watch(dioClientProvider);
-  return AuthRemoteDataSource(client);
-});
-
-/// Provider for the auth repository (contract → implementation).
-final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  return AuthRepositoryImpl(
-    remoteDataSource: ref.watch(authRemoteDataSourceProvider),
-    secureStorage: ref.watch(secureStorageProvider),
-  );
-});
-
-// ── Use Cases ──────────────────────────────────────────────────────────────
-
-/// Provider for the login use case.
-final loginUseCaseProvider = Provider<LoginUseCase>((ref) {
-  return LoginUseCase(ref.watch(authRepositoryProvider));
-});
-
-/// Provider for the register use case.
-final registerUseCaseProvider = Provider<RegisterUseCase>((ref) {
-  return RegisterUseCase(ref.watch(authRepositoryProvider));
-});
-
-/// Provider for the update profile use case.
-final updateProfileUseCaseProvider = Provider<UpdateProfileUseCase>((ref) {
-  return UpdateProfileUseCase(ref.watch(authRepositoryProvider));
-});
-
-/// Provider for the upload avatar use case.
-final uploadAvatarUseCaseProvider = Provider<UploadAvatarUseCase>((ref) {
-  return UploadAvatarUseCase(ref.watch(authRepositoryProvider));
-});
-
-/// Provider for the change password use case.
-final changePasswordUseCaseProvider = Provider<ChangePasswordUseCase>((ref) {
-  return ChangePasswordUseCase(ref.watch(authRepositoryProvider));
-});
-
-final forgotPasswordUseCaseProvider = Provider<ForgotPasswordUseCase>((ref) {
-  return ForgotPasswordUseCase(ref.watch(authRepositoryProvider));
-});
-
-final resetPasswordUseCaseProvider = Provider<ResetPasswordUseCase>((ref) {
-  return ResetPasswordUseCase(ref.watch(authRepositoryProvider));
-});
+import '../../../../core/di/account_session_dependencies.dart';
 
 /// Main auth state provider. Consumed by login and registration screens.
 final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
@@ -76,9 +18,12 @@ final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
     updateProfileUseCase: ref.watch(updateProfileUseCaseProvider),
     uploadAvatarUseCase: ref.watch(uploadAvatarUseCaseProvider),
     authRepository: ref.watch(authRepositoryProvider),
-    secureStorage: ref.watch(secureStorageProvider),
+    secureStorage: ref.watch(accountStorageProvider),
     socketService: ref.watch(socketServiceProvider),
-    tokenRefreshCoordinator: ref.watch(tokenRefreshCoordinatorProvider),
+    tokenRefreshCoordinator: ref.watch(sessionLifecycleProvider),
+    switchProfileUseCase: ref.watch(switchProfileUseCaseProvider),
+    synchronizeProfileUseCase: ref.watch(synchronizeProfileUseCaseProvider),
+    profileGate: ref.read(profileTransportGateProvider.notifier),
   );
 });
 

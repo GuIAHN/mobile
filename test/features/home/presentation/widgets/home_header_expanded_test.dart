@@ -1,3 +1,8 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/services.dart';
+import 'package:guiautomotriz_mobile/core/theme/app_theme.dart';
+import 'sprint1_accessibility_test.dart' as qa;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,17 +11,17 @@ import 'package:guiautomotriz_mobile/core/services/location_service.dart';
 import 'package:guiautomotriz_mobile/core/storage/secure_storage.dart';
 import 'package:guiautomotriz_mobile/core/theme/app_colors.dart';
 import 'package:guiautomotriz_mobile/core/domain/enums/user_role.dart';
-import 'package:guiautomotriz_mobile/features/auth/domain/entities/user.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/user.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/repositories/auth_repository.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/login_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/register_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/update_profile_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/upload_avatar_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/providers/auth_provider.dart';
-import 'package:guiautomotriz_mobile/features/auth/presentation/providers/auth_state.dart';
+import 'package:guiautomotriz_mobile/core/session/auth_state.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/widgets/header/home_header_expanded.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/domain/entities/user_car.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/presentation/providers/vehicle_providers.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/user_car.dart';
+import 'package:guiautomotriz_mobile/shared/vehicles/presentation/providers/vehicle_providers.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _FakeLocationService extends LocationService {
@@ -94,6 +99,13 @@ class _TestAuthNotifier extends AuthNotifier {
 }
 
 void main() {
+  setUpAll(qa.loadQaFonts);
+  test('profile badge supports white small text at AA contrast', () {
+    final contrast = (AppColors.textOnPrimary.computeLuminance() + .05) /
+        (AppColors.profileBadge.computeLuminance() + .05);
+    expect(contrast, greaterThanOrEqualTo(4.5));
+  });
+
   const audi = UserCar(
     id: 'car-1',
     brand: 'Audi',
@@ -151,6 +163,85 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
+  }
+
+  for (final role in [UserRole.store, UserRole.workshop]) {
+    for (final width in [320.0, 430.0]) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets(
+            'Home profile is read-only above greeting: $role at $width, ${scale}x',
+            (tester) async {
+          tester.view.physicalSize = Size(width, 740);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          final account =
+              user.copyWith(role: role, name: 'Multirepuestos El Pana');
+          final container = ProviderContainer(overrides: [
+            authProvider.overrideWith((ref) => _TestAuthNotifier(
+                AuthState(status: AuthStatus.authenticated, user: account))),
+            locationServiceProvider.overrideWithValue(_FakeLocationService()),
+          ]);
+          addTearDown(container.dispose);
+          if (Platform.environment.containsKey('SPRINT1_QA_DIR')) {
+            // Decode before pumping the widget so fake-async asset I/O cannot
+            // leave a placeholder in screenshots of the real composition.
+            await tester.runAsync(() async {
+              const provider =
+                  AssetImage('assets/images/header_car_blue_black.png');
+              final bytes = await rootBundle.load(provider.assetName);
+              final codec =
+                  await ui.instantiateImageCodec(bytes.buffer.asUint8List());
+              final frame = await codec.getNextFrame();
+              final imageKey =
+                  await provider.obtainKey(ImageConfiguration.empty);
+              PaintingBinding.instance.imageCache.putIfAbsent(
+                  imageKey,
+                  () => OneFrameImageStreamCompleter(
+                      Future.value(ImageInfo(image: frame.image))));
+              codec.dispose();
+            });
+          }
+          final key = GlobalKey();
+          await tester.pumpWidget(UncontrolledProviderScope(
+              container: container,
+              child: RepaintBoundary(
+                  key: key,
+                  child: MaterialApp(
+                    theme: AppTheme.light(),
+                    debugShowCheckedModeBanner: false,
+                    builder: (context, child) => MediaQuery(
+                        data: MediaQuery.of(context).copyWith(
+                            textScaler: TextScaler.linear(scale),
+                            disableAnimations: true,
+                            padding:
+                                const EdgeInsets.only(top: 44, bottom: 34)),
+                        child: child!),
+                    home: Scaffold(
+                        body: SingleChildScrollView(
+                            child:
+                                HomeHeaderExpanded(onNotificationsTap: () {}))),
+                  ))));
+          await tester.pumpAndSettle();
+          final label = find.byKey(const Key('home-active-profile-label'));
+          expect(
+              find.text(role.isStore ? 'Perfil · Tienda' : 'Perfil · Taller',
+                  findRichText: true),
+              findsOneWidget);
+          expect(
+              tester.getTopLeft(label).dy,
+              lessThan(tester
+                  .getTopLeft(find.text('Hola, Multirepuestos El Pana'))
+                  .dy));
+          expect(find.ancestor(of: label, matching: find.byType(InkWell)),
+              findsNothing);
+          expect(find.textContaining('Perfil activo:'), findsNothing);
+          expect(tester.takeException(), isNull);
+          await qa.capture(
+              tester, key, 'home-profile-${role.name}-$width-${scale}x');
+        });
+      }
+    }
   }
 
   testWidgets('shows the accessible orange header', (tester) async {

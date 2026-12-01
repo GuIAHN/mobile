@@ -194,11 +194,13 @@ void main() {
     expect(calls, 1);
     pending.complete(false);
     await tester.pumpAndSettle();
-    expect(find.textContaining('No se pudo abrir la página de actualización.'), findsOneWidget);
+    expect(find.textContaining('No se pudo abrir la página de actualización.'),
+        findsOneWidget);
     await tester.tap(find.text('ACTUALIZAR'));
     await tester.pumpAndSettle();
     expect(calls, 2);
-    expect(find.textContaining('No se pudo abrir la página de actualización.'), findsOneWidget);
+    expect(find.textContaining('No se pudo abrir la página de actualización.'),
+        findsOneWidget);
     await tester.ensureVisible(find.text('Más tarde'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Más tarde'));
@@ -243,7 +245,8 @@ void main() {
         await tester.tap(find.text('ACTUALIZAR'));
         await tester.pumpAndSettle();
         expect(
-            find.textContaining('No se pudo abrir la página de actualización.'), findsOneWidget);
+            find.textContaining('No se pudo abrir la página de actualización.'),
+            findsOneWidget);
         expect(tester.takeException(), isNull);
         expect(tester.getSize(find.byType(ElevatedButton)).height,
             greaterThanOrEqualTo(48));

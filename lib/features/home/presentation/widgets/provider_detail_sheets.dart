@@ -5,7 +5,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/app_decorations.dart';
 import '../../domain/entities/provider_detail.dart';
-import 'provider_detail_widgets.dart';
+import '../../../../shared/widgets/provider_detail_widgets.dart';
 
 Future<void> showProviderServicesSheet(
     BuildContext context, List<String> specialties,

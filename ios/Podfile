@@ -30,6 +30,17 @@ flutter_ios_podfile_setup
 target 'Runner' do
   use_frameworks!
 
+  # Keep ordinary builds free of the SDK. Opt in independently for Release and local Debug.
+  meta_events_configurations = []
+  meta_events_configurations << 'Release' if ENV['GUIAHN_META_PROD_PODS'] == '1'
+  meta_events_configurations << 'Debug' if ENV['GUIAHN_META_TEST_PODS'] == '1'
+  unless meta_events_configurations.empty?
+    # Explicitly scope the transitive dependencies too; they must stay out of Profile.
+    pod 'FBSDKCoreKit', '19.0.1', :configurations => meta_events_configurations
+    pod 'FBSDKCoreKit_Basics', '19.0.1', :configurations => meta_events_configurations
+    pod 'FBAEMKit', '19.0.1', :configurations => meta_events_configurations
+  end
+
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
   target 'RunnerTests' do
     inherit! :search_paths

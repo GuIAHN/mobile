@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/notifications/notification_provider.dart';
 import '../../../../core/router/route_names.dart';
@@ -19,7 +18,8 @@ import '../providers/notifications_state.dart';
 import '../widgets/notification_card.dart';
 import '../widgets/notification_card_skeleton.dart';
 import '../widgets/notification_detail_sheet.dart';
-import '../../services/notification_route_resolver.dart';
+import '../../../../core/notifications/notification_route_resolver.dart';
+import '../../../../core/composition/profile_notification_navigation.dart';
 
 class NotificationsPage extends ConsumerStatefulWidget {
   const NotificationsPage({super.key});
@@ -68,25 +68,22 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   }
 
   Future<void> _openNotification(UserNotification notification) async {
-    final notifier = ref.read(notificationsProvider.notifier);
-    final markRead = notifier.markRead(notification.id);
     final destination = NotificationRouteResolver.resolve(
-      type: notification.type,
-      data: notification.data,
-    );
-
+        type: notification.type, data: notification.data);
     if (destination == RouteNames.notifications) {
-      await showNotificationDetailSheet(
-        context,
-        notification: notification,
-      );
+      final notifier = ref.read(notificationsProvider.notifier);
+      final markRead = notifier.markRead(notification.id);
+      await showNotificationDetailSheet(context, notification: notification);
+      final marked = await markRead;
+      if (marked && mounted) await notifier.refresh();
     } else {
-      unawaited(context.push<void>(destination));
-    }
-
-    final wasMarked = await markRead;
-    if (wasMarked && mounted) {
-      await notifier.refresh();
+      // The shared controller survives disposal of this page during a switch.
+      await ref.read(profileNotificationNavigationProvider).open(
+          destination: destination,
+          target: NotificationRouteResolver.requiredProfile(
+              type: notification.type, data: notification.data),
+          notificationId: notification.id,
+          type: notification.type);
     }
   }
 

@@ -1,112 +1,28 @@
-import '../../../home/presentation/providers/home_providers.dart';
+import '../../../../core/di/chat_dependencies.dart';
+export '../../../../core/di/chat_dependencies.dart';
+import '../../../../core/session/profile_generation_provider.dart';
+import '../../../../core/session/home_refresh_revision.dart';
+import '../../../../core/session/profile_transport_gate.dart';
+import '../../../../core/session/profile_context_epoch_provider.dart';
 import 'dart:async';
+import 'package:dartz/dartz.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/domain/entities/paged_result.dart';
 import '../../../../core/providers/paged_list_notifier.dart';
-import '../../data/datasources/chat_remote_datasource.dart';
-import '../../data/repositories/chat_repository_impl.dart';
 import '../../domain/entities/chat_threads_result.dart';
 import '../../domain/entities/chat_thread.dart';
 import '../../domain/entities/chat_conversation.dart';
 import '../../domain/entities/chat_message.dart';
-import '../../domain/repositories/chat_repository.dart';
-import '../../domain/usecases/get_chat_threads_usecase.dart';
-import '../../domain/usecases/get_request_detail_usecase.dart';
-import '../../domain/usecases/get_conversations_usecase.dart';
 import '../../domain/usecases/get_messages_usecase.dart';
-import '../../domain/usecases/create_quote_usecase.dart';
-import '../../domain/usecases/quote_offer_usecase.dart';
-import '../../domain/usecases/buy_offer_usecase.dart';
-import '../../domain/usecases/deliver_offer_usecase.dart';
-import '../../domain/usecases/mark_as_read_usecase.dart';
-import '../../domain/usecases/cancel_offer_usecase.dart';
-import '../../domain/usecases/cancel_sale_by_store_usecase.dart';
-import '../../domain/usecases/decline_match_usecase.dart';
-import '../../domain/usecases/undo_decline_usecase.dart';
 import '../../../../core/providers/current_user_provider.dart';
 import '../../../../core/providers/cache_for.dart';
 import '../../../../core/domain/enums/user_role.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/services/socket_service.dart';
 import '../../../../core/session/session_generation_provider.dart';
-import '../../../../core/storage/secure_storage.dart';
-
-// ── Dependency Providers ─────────────────────────────────────────────────────
-
-import '../../../../core/network/dio_client.dart';
-
-final chatRemoteDataSourceProvider = Provider<ChatRemoteDataSource>((ref) {
-  final dioClient = ref.watch(dioClientProvider);
-  return ChatRemoteDataSource(
-    dioClient,
-    () => ref.read(currentUserProvider)?.id ?? '',
-  );
-});
-
-final chatRepositoryProvider = Provider<ChatRepository>((ref) {
-  final dataSource = ref.watch(chatRemoteDataSourceProvider);
-  return ChatRepositoryImpl(
-    remoteDataSource: dataSource,
-    getCurrentRole: () => ref.read(currentRoleProvider),
-  );
-});
-
-final getChatThreadsUseCaseProvider = Provider<GetChatThreadsUseCase>((ref) {
-  return GetChatThreadsUseCase(ref.watch(chatRepositoryProvider));
-});
-
-final getRequestDetailUseCaseProvider =
-    Provider<GetRequestDetailUseCase>((ref) {
-  return GetRequestDetailUseCase(ref.watch(chatRepositoryProvider));
-});
-
-final getConversationsUseCaseProvider =
-    Provider<GetConversationsUseCase>((ref) {
-  return GetConversationsUseCase(ref.watch(chatRepositoryProvider));
-});
-
-final getMessagesUseCaseProvider = Provider<GetMessagesUseCase>((ref) {
-  return GetMessagesUseCase(ref.watch(chatRepositoryProvider));
-});
-
-final createQuoteUseCaseProvider = Provider<CreateQuoteUseCase>((ref) {
-  return CreateQuoteUseCase(ref.watch(chatRepositoryProvider));
-});
-
-final quoteOfferUseCaseProvider = Provider<QuoteOfferUseCase>((ref) {
-  return QuoteOfferUseCase(ref.watch(chatRepositoryProvider));
-});
-
-final buyOfferUseCaseProvider = Provider<BuyOfferUseCase>((ref) {
-  return BuyOfferUseCase(ref.watch(chatRepositoryProvider));
-});
-
-final deliverOfferUseCaseProvider = Provider<DeliverOfferUseCase>((ref) {
-  return DeliverOfferUseCase(ref.watch(chatRepositoryProvider));
-});
-
-final markAsReadUseCaseProvider = Provider<MarkAsReadUseCase>((ref) {
-  return MarkAsReadUseCase(ref.watch(chatRepositoryProvider));
-});
-
-final cancelOfferUseCaseProvider = Provider<CancelOfferUseCase>((ref) {
-  return CancelOfferUseCase(ref.watch(chatRepositoryProvider));
-});
-
-final cancelSaleByStoreUseCaseProvider =
-    Provider<CancelSaleByStoreUseCase>((ref) {
-  return CancelSaleByStoreUseCase(ref.watch(chatRepositoryProvider));
-});
-
-final declineMatchUseCaseProvider = Provider<DeclineMatchUseCase>((ref) {
-  return DeclineMatchUseCase(ref.watch(chatRepositoryProvider));
-});
-
-final undoDeclineUseCaseProvider = Provider<UndoDeclineUseCase>((ref) {
-  return UndoDeclineUseCase(ref.watch(chatRepositoryProvider));
-});
+import '../../../../core/di/account_session_dependencies.dart';
 
 // ── State Providers ──────────────────────────────────────────────────────────
 
@@ -115,13 +31,13 @@ final undoDeclineUseCaseProvider = Provider<UndoDeclineUseCase>((ref) {
 final storeStatusFilterProvider = StateProvider<String>((ref) {
   ref.watch(sessionGenerationProvider);
   return 'TO_ANSWER';
-});
+}, dependencies: [profileGenerationProvider, sessionGenerationProvider]);
 
 /// Solicitudes del consumidor abre mostrando todos sus pedidos activos.
 final consumerStatusFilterProvider = StateProvider<String>((ref) {
   ref.watch(sessionGenerationProvider);
   return 'ALL';
-});
+}, dependencies: [profileGenerationProvider, sessionGenerationProvider]);
 
 /// Stable, targeted revisions for chat queries. Subscriptions live outside the
 /// FutureProviders, so an event cannot be lost while a query invalidates and
@@ -132,7 +48,8 @@ final _chatRealtimeRevisionProvider =
         (ref) {
   ref.watch(sessionGenerationProvider);
   return _ChatRealtimeRevisionNotifier(ref.watch(socketServiceProvider),
-      onDelivered: () => ref.invalidate(homeTopProvidersProvider));
+      onDelivered: () =>
+          ref.read(homeRefreshRevisionProvider.notifier).state++);
 });
 
 class _ChatRealtimeRevision {
@@ -170,7 +87,17 @@ class _ChatRealtimeRevisionNotifier
       socketService.onNotification.listen((event) {
         // Inquiry creation currently has no independent domain event on the
         // mobile contract, so its notification is the targeted invalidation.
-        if (event['tipo'] == 'offer.inquiry') {
+        if (event['tipo'] == 'offer.request_changed' ||
+            event['tipo'] == 'offer.updated' ||
+            event['tipo'] == 'offer.bought' ||
+            event['tipo'] == 'offer.delivered' ||
+            event['tipo'] == 'offer.cancelled') {
+          _advance(
+              consumerRequests: true,
+              storeSales: true,
+              conversations: true,
+              details: true);
+        } else if (event['tipo'] == 'offer.inquiry') {
           _advance(
             consumerRequests: true,
             conversations: true,
@@ -190,6 +117,12 @@ class _ChatRealtimeRevisionNotifier
   }
 
   final List<StreamSubscription<dynamic>> _subscriptions;
+
+  void refreshOffers() => _advance(
+      consumerRequests: true,
+      storeSales: true,
+      conversations: true,
+      details: true);
 
   void _advance({
     bool consumerRequests = false,
@@ -245,7 +178,11 @@ final _conversationRealtimeUpdatesProvider = StateNotifierProvider<
     Map<String, ConversationRealtimeUpdate>>((ref) {
   ref.watch(sessionGenerationProvider);
   return _ConversationRealtimeUpdatesNotifier(ref.watch(socketServiceProvider));
-});
+}, dependencies: [
+  profileGenerationProvider,
+  sessionGenerationProvider,
+  socketServiceProvider
+]);
 
 final conversationRealtimeUpdateProvider =
     Provider.family<ConversationRealtimeUpdate?, String>((ref, conversationId) {
@@ -254,11 +191,15 @@ final conversationRealtimeUpdateProvider =
       (updates) => updates[conversationId],
     ),
   );
-});
+}, dependencies: [
+  profileGenerationProvider,
+  _conversationRealtimeUpdatesProvider,
+  sessionGenerationProvider
+]);
 
 typedef LatestMessagePreviewKey = ({
   String conversationId,
-  DateTime lastMessageAt,
+  DateTime? lastMessageAt,
   String lastMessage,
 });
 
@@ -270,8 +211,8 @@ typedef LatestMessagePreviewKey = ({
 final latestConversationMessageProvider = FutureProvider.autoDispose
     .family<ChatMessage?, LatestMessagePreviewKey>((ref, preview) async {
   ref.watch(sessionGenerationProvider);
-  final repository = ref.watch(chatRepositoryProvider);
-  final result = await repository.getLatestMessage(preview.conversationId);
+  final useCase = ref.watch(getLatestConversationMessageUseCaseProvider);
+  final result = await useCase(preview.conversationId);
   return result.fold(
     (failure) => throw Exception(failure.message),
     (message) {
@@ -281,7 +222,11 @@ final latestConversationMessageProvider = FutureProvider.autoDispose
       return message;
     },
   );
-});
+}, dependencies: [
+  profileGenerationProvider,
+  getLatestConversationMessageUseCaseProvider,
+  sessionGenerationProvider
+]);
 
 class _ConversationRealtimeUpdatesNotifier
     extends StateNotifier<Map<String, ConversationRealtimeUpdate>> {
@@ -374,15 +319,19 @@ ChatConversation applyRealtimeConversationUpdate(
 }) {
   if (update == null) return conversation;
 
+  final lastMessageAt = conversation.lastMessageAt;
+
   final freshMessages = update.messages
       .where(
-        (message) => message.createdAt.isAfter(conversation.lastMessageAt),
+        (message) =>
+            lastMessageAt == null || message.createdAt.isAfter(lastMessageAt),
       )
       .toList();
   if (freshMessages.isEmpty) {
     final latestKnown = update.messages.isEmpty ? null : update.messages.last;
     if (latestKnown == null ||
-        latestKnown.createdAt.isBefore(conversation.lastMessageAt) ||
+        (lastMessageAt != null &&
+            latestKnown.createdAt.isBefore(lastMessageAt)) ||
         latestKnown.content != conversation.lastMessage) {
       return conversation;
     }
@@ -424,8 +373,9 @@ ChatConversation applyLatestMessageAuthorship(
   final sameConversation =
       latestMessage.conversationId == conversation.realtimeConversationId;
   final sameContent = latestMessage.content == conversation.lastMessage;
-  final sameTimestamp =
-      latestMessage.createdAt.isAtSameMomentAs(conversation.lastMessageAt);
+  final lastMessageAt = conversation.lastMessageAt;
+  final sameTimestamp = lastMessageAt != null &&
+      latestMessage.createdAt.isAtSameMomentAs(lastMessageAt);
   if (!sameConversation || !sameContent || !sameTimestamp) {
     return conversation;
   }
@@ -454,7 +404,13 @@ final consumerRequestsProvider = FutureProvider<ChatThreadsResult>((ref) async {
     (failure) => throw Exception(failure.message),
     (requests) => requests,
   );
-});
+}, dependencies: [
+  profileGenerationProvider,
+  _chatRealtimeRevisionProvider,
+  consumerStatusFilterProvider,
+  getChatThreadsUseCaseProvider,
+  sessionGenerationProvider
+]);
 
 /// Solicitudes visibles para la tienda. Constituyen su bandeja de Ventas.
 final storeSalesRequestsProvider =
@@ -473,7 +429,13 @@ final storeSalesRequestsProvider =
     (failure) => throw Exception(failure.message),
     (requests) => requests,
   );
-});
+}, dependencies: [
+  profileGenerationProvider,
+  _chatRealtimeRevisionProvider,
+  getChatThreadsUseCaseProvider,
+  sessionGenerationProvider,
+  storeStatusFilterProvider
+]);
 
 /// Variante parametrizada para destinos comerciales independientes.
 /// Evita que "Solicitudes" y "Mis ventas" compartan accidentalmente el
@@ -494,40 +456,56 @@ final storeRequestsByStatusProvider = FutureProvider.family
     (failure) => throw Exception(failure.message),
     (requests) => requests,
   );
-});
+}, dependencies: [
+  profileGenerationProvider,
+  _chatRealtimeRevisionProvider,
+  getChatThreadsUseCaseProvider,
+  sessionGenerationProvider
+]);
 
 /// The first-page providers also feed badges and existing invalidation paths.
 /// Visible inboxes retain subsequent pages in this shared, cancellable state.
 final paginatedRequestsProvider = AsyncNotifierProvider.autoDispose.family<
-    PagedListNotifier<ChatThread, String>, PagedListState<ChatThread>, String>(
-  () => PagedListNotifier(
-    firstPage: (ref, key) => ref.watch(key == 'consumer'
-        ? consumerRequestsProvider.future
-        : key == 'store'
-            ? storeSalesRequestsProvider.future
-            : storeRequestsByStatusProvider(key).future),
-    nextPage: (ref, key, page, pageSize) async {
-      final result = await ref.read(getChatThreadsUseCaseProvider)(
-        role: key == 'consumer' ? UserRole.consumer : UserRole.store,
-        statusFilter: key == 'consumer'
-            ? ref.read(consumerStatusFilterProvider)
-            : key == 'store'
-                ? ref.read(storeStatusFilterProvider)
-                : key,
-        page: page,
-        pageSize: pageSize,
-      );
-      return result.fold(
-          (failure) => throw Exception(failure.message), (page) => page);
-    },
-    idOf: (thread) => thread.id,
-    compare: (a, b) {
-      final date = (b.createdAt ?? b.lastActivityAt)
-          .compareTo(a.createdAt ?? a.lastActivityAt);
-      return date != 0 ? date : b.id.compareTo(a.id);
-    },
-  ),
-);
+        PagedListNotifier<ChatThread, String>,
+        PagedListState<ChatThread>,
+        String>(
+    () => PagedListNotifier(
+          firstPage: (ref, key) => ref.watch(key == 'consumer'
+              ? consumerRequestsProvider.future
+              : key == 'store'
+                  ? storeSalesRequestsProvider.future
+                  : storeRequestsByStatusProvider(key).future),
+          nextPage: (ref, key, page, pageSize) async {
+            final result = await ref.read(getChatThreadsUseCaseProvider)(
+              role: key == 'consumer' ? UserRole.consumer : UserRole.store,
+              statusFilter: key == 'consumer'
+                  ? ref.read(consumerStatusFilterProvider)
+                  : key == 'store'
+                      ? ref.read(storeStatusFilterProvider)
+                      : key,
+              page: page,
+              pageSize: pageSize,
+            );
+            return result.fold(
+                (failure) => throw Exception(failure.message), (page) => page);
+          },
+          idOf: (thread) => thread.id,
+          compare: (a, b) {
+            final date = (b.createdAt ?? b.lastActivityAt)
+                .compareTo(a.createdAt ?? a.lastActivityAt);
+            return date != 0 ? date : b.id.compareTo(a.id);
+          },
+        ),
+    dependencies: [
+      profileGenerationProvider,
+      consumerRequestsProvider,
+      consumerStatusFilterProvider,
+      getChatThreadsUseCaseProvider,
+      sessionGenerationProvider,
+      storeRequestsByStatusProvider,
+      storeSalesRequestsProvider,
+      storeStatusFilterProvider
+    ]);
 
 typedef RequestDetailKey = ({String requestId, UserRole role});
 
@@ -549,22 +527,117 @@ final requestDetailProvider = FutureProvider.autoDispose
     },
     (request) => request,
   );
-});
+}, dependencies: [
+  profileGenerationProvider,
+  _chatRealtimeRevisionProvider,
+  getRequestDetailUseCaseProvider,
+  sessionGenerationProvider
+]);
+
+/// Keeps an in-flight purchase tied to the profile, not the chat widget.
+/// Closing a page must not abandon invalidation or unlock request editing.
+class RequestPurchaseController extends StateNotifier<Set<String>> {
+  RequestPurchaseController(
+      {required this.performBuy, required this.onFinished})
+      : super(const {});
+  final Future<Either<Failure, void>> Function(String, double) performBuy;
+  final void Function(String) onFinished;
+
+  Future<Either<Failure, void>> buy(
+      {required String requestId,
+      required String offerId,
+      required double expectedTotal}) async {
+    if (state.contains(requestId)) {
+      return const Left(
+          ValidationFailure(message: 'Esta compra ya se está procesando.'));
+    }
+    state = {...state, requestId};
+    try {
+      return await performBuy(offerId, expectedTotal);
+    } finally {
+      if (mounted) {
+        // Refresh on success AND ambiguous failures before releasing the gate.
+        onFinished(requestId);
+        state = {...state}..remove(requestId);
+      }
+    }
+  }
+}
+
+final requestPurchaseControllerProvider =
+    StateNotifierProvider<RequestPurchaseController, Set<String>>((ref) {
+  ref.watch(sessionGenerationProvider);
+  return RequestPurchaseController(
+    // Keep infrastructure lazy when an edit control only observes pending IDs.
+    performBuy: (offerId, total) =>
+        ref.read(buyOfferUseCaseProvider)(offerId, expectedTotal: total),
+    onFinished: (requestId) {
+      ref.invalidate(requestDetailProvider);
+      ref.invalidate(chatConversationsProvider(requestId));
+      ref.invalidate(chatConversationDetailsProvider);
+      ref.invalidate(myConversationsProvider);
+      ref.invalidate(consumerRequestsProvider);
+    },
+  );
+}, dependencies: [
+  profileGenerationProvider,
+  sessionGenerationProvider,
+  buyOfferUseCaseProvider,
+  requestDetailProvider,
+  chatConversationsProvider,
+  chatConversationDetailsProvider,
+  myConversationsProvider,
+  consumerRequestsProvider
+]);
+
+/// Editing requires fresh request AND comparison data. Retained data during
+/// a refresh/error must not re-enable a request after a successful purchase.
+final requestEditingEnabledProvider =
+    Provider.autoDispose.family<bool, RequestDetailKey>((ref, key) {
+  final request = ref.watch(requestDetailProvider(key));
+  final offers = ref.watch(chatConversationsProvider(key.requestId));
+  final buying = ref.watch(requestPurchaseControllerProvider
+      .select((pending) => pending.contains(key.requestId)));
+  if (buying ||
+      key.role == UserRole.store ||
+      request.isLoading ||
+      request.hasError ||
+      offers.isLoading ||
+      offers.hasError) {
+    return false;
+  }
+  return request.valueOrNull?.canEditRequestAt(DateTime.now(),
+          knownOfferStatuses:
+              offers.valueOrNull?.map((offer) => offer.offerStatus) ??
+                  const []) ??
+      false;
+}, dependencies: [
+  profileGenerationProvider,
+  requestDetailProvider,
+  chatConversationsProvider,
+  requestPurchaseControllerProvider
+]);
 
 final myConversationsProvider =
     FutureProvider<PagedResult<ChatConversation>>((ref) async {
   ref.watch(sessionGenerationProvider);
-  final repository = ref.watch(chatRepositoryProvider);
+  final useCase = ref.watch(getMyConversationsUseCaseProvider);
   ref.watch(
       _chatRealtimeRevisionProvider.select((value) => value.conversations));
-  final storage = ref.watch(secureStorageProvider);
-  final result = await repository.getMyConversations();
+  final storage = ref.watch(reviewMemoryUseCaseProvider);
+  final result = await useCase();
   final raw = result.fold(
       (failure) => throw Exception(failure.message), (items) => items);
   final visible = await filterVisibleChatConversations(raw,
       hasHandledReview: storage.hasHandledStoreReview);
   return _ConversationPage(items: visible, page: 1, rawCount: raw.length);
-});
+}, dependencies: [
+  profileGenerationProvider,
+  _chatRealtimeRevisionProvider,
+  getMyConversationsUseCaseProvider,
+  reviewMemoryUseCaseProvider,
+  sessionGenerationProvider
+]);
 
 class _ConversationPage extends PagedResult<ChatConversation> {
   const _ConversationPage(
@@ -578,27 +651,36 @@ class _ConversationPage extends PagedResult<ChatConversation> {
 }
 
 final paginatedConversationsProvider = AsyncNotifierProvider.autoDispose.family<
-    PagedListNotifier<ChatConversation, String>,
-    PagedListState<ChatConversation>,
-    String>(
-  () => PagedListNotifier(
-    firstPage: (ref, _) => ref.watch(myConversationsProvider.future),
-    nextPage: (ref, _, page, pageSize) async {
-      final storage = ref.read(secureStorageProvider);
-      final result = await ref
-          .read(chatRepositoryProvider)
-          .getMyConversations(page: page, pageSize: pageSize);
-      final raw = result.fold(
-          (failure) => throw Exception(failure.message), (items) => items);
-      final visible = await filterVisibleChatConversations(raw,
-          hasHandledReview: storage.hasHandledStoreReview);
-      return _ConversationPage(
-          items: visible, page: page, pageSize: pageSize, rawCount: raw.length);
-    },
-    idOf: (conversation) => conversation.id,
-    compare: (a, b) => b.lastMessageAt.compareTo(a.lastMessageAt),
-  ),
-);
+        PagedListNotifier<ChatConversation, String>,
+        PagedListState<ChatConversation>,
+        String>(
+    () => PagedListNotifier(
+          firstPage: (ref, _) => ref.watch(myConversationsProvider.future),
+          nextPage: (ref, _, page, pageSize) async {
+            final storage = ref.read(reviewMemoryUseCaseProvider);
+            final result = await ref.read(getMyConversationsUseCaseProvider)(
+                page: page, pageSize: pageSize);
+            final raw = result.fold(
+                (failure) => throw Exception(failure.message),
+                (items) => items);
+            final visible = await filterVisibleChatConversations(raw,
+                hasHandledReview: storage.hasHandledStoreReview);
+            return _ConversationPage(
+                items: visible,
+                page: page,
+                pageSize: pageSize,
+                rawCount: raw.length);
+          },
+          idOf: (conversation) => conversation.id,
+          compare: ChatConversation.compareRecent,
+        ),
+    dependencies: [
+      profileGenerationProvider,
+      getMyConversationsUseCaseProvider,
+      myConversationsProvider,
+      reviewMemoryUseCaseProvider,
+      sessionGenerationProvider
+    ]);
 
 Future<List<ChatConversation>> filterVisibleChatConversations(
   List<ChatConversation> conversations, {
@@ -628,17 +710,22 @@ Future<List<ChatConversation>> filterVisibleChatConversations(
 final chatConversationDetailsProvider = FutureProvider.autoDispose
     .family<ChatConversation, String>((ref, conversationId) async {
   ref.watch(sessionGenerationProvider);
-  final repository = ref.watch(chatRepositoryProvider);
+  final useCase = ref.watch(getConversationDetailsUseCaseProvider);
   ref.watch(
     _chatRealtimeRevisionProvider.select((value) => value.details),
   );
 
-  final result = await repository.getConversationDetails(conversationId);
+  final result = await useCase(conversationId);
   return result.fold(
     (failure) => throw Exception(failure.message),
     (conversation) => conversation,
   );
-});
+}, dependencies: [
+  profileGenerationProvider,
+  _chatRealtimeRevisionProvider,
+  getConversationDetailsUseCaseProvider,
+  sessionGenerationProvider
+]);
 
 /// Conversaciones/ofertas dentro de una carpeta específica.
 final chatConversationsProvider = FutureProvider.autoDispose
@@ -654,7 +741,12 @@ final chatConversationsProvider = FutureProvider.autoDispose
     (failure) => throw Exception(failure.message),
     (conversations) => conversations,
   );
-});
+}, dependencies: [
+  profileGenerationProvider,
+  _chatRealtimeRevisionProvider,
+  getConversationsUseCaseProvider,
+  sessionGenerationProvider
+]);
 
 // ── Messages Notifier ────────────────────────────────────────────────────────
 
@@ -672,10 +764,12 @@ class MessageHistoryState {
 
 final messageHistoryProvider = StateProvider.autoDispose
     .family<MessageHistoryState, String>(
-        (ref, _) => const MessageHistoryState());
+        (ref, _) => const MessageHistoryState(),
+        dependencies: [profileGenerationProvider, sessionGenerationProvider]);
 
 class ChatMessagesNotifier
     extends StateNotifier<AsyncValue<List<ChatMessage>>> {
+  final bool Function() _isCurrentContext;
   final GetMessagesUseCase _getMessagesUseCase;
   final SocketService _socketService;
   final String _conversationId;
@@ -691,13 +785,15 @@ class ChatMessagesNotifier
   StreamSubscription? _reconnectSub;
 
   ChatMessagesNotifier({
+    bool Function()? isCurrentContext,
     required GetMessagesUseCase getMessagesUseCase,
     required SocketService socketService,
     required String conversationId,
     required String currentUserId,
     required void Function(ChatMessage) onLatestLoaded,
     void Function(MessageHistoryState)? onHistoryChanged,
-  })  : _getMessagesUseCase = getMessagesUseCase,
+  })  : _isCurrentContext = isCurrentContext ?? (() => true),
+        _getMessagesUseCase = getMessagesUseCase,
         _socketService = socketService,
         _conversationId = conversationId,
         _currentUserId = currentUserId,
@@ -820,7 +916,7 @@ class ChatMessagesNotifier
   }
 
   Future<void> sendMessage(String content) async {
-    if (content.trim().isEmpty) return;
+    if (!mounted || !_isCurrentContext() || content.trim().isEmpty) return;
     final success = await _socketService.sendMessage(_conversationId, content);
     if (!success) {
       throw Exception(
@@ -866,7 +962,7 @@ class ChatMessagesNotifier
   void dispose() {
     _msgSub?.cancel();
     _reconnectSub?.cancel();
-    _socketService.leaveConversation(_conversationId);
+    if (_isCurrentContext()) _socketService.leaveConversation(_conversationId);
     super.dispose();
   }
 }
@@ -874,7 +970,11 @@ class ChatMessagesNotifier
 final chatMessagesProvider = StateNotifierProvider.family
     .autoDispose<ChatMessagesNotifier, AsyncValue<List<ChatMessage>>, String>(
         (ref, conversationId) {
+  final gate = ref.read(profileTransportGateProvider.notifier);
+  final epoch = ref.read(profileContextEpochProvider);
   return ChatMessagesNotifier(
+    isCurrentContext: () =>
+        gate.snapshot.epoch == epoch && !gate.snapshot.blocked,
     getMessagesUseCase: ref.watch(getMessagesUseCaseProvider),
     socketService: ref.watch(socketServiceProvider),
     conversationId: conversationId,
@@ -885,4 +985,23 @@ final chatMessagesProvider = StateNotifierProvider.family
         .read(messageHistoryProvider(conversationId).notifier)
         .state = history,
   );
-});
+}, dependencies: [
+  profileGenerationProvider,
+  _conversationRealtimeUpdatesProvider,
+  currentUserProvider,
+  getMessagesUseCaseProvider,
+  messageHistoryProvider,
+  profileContextEpochProvider,
+  profileTransportGateProvider,
+  sessionGenerationProvider,
+  socketServiceProvider
+]);
+
+/// Push taps also refresh queries if the socket was asleep or disconnected.
+final refreshOfferNotificationProvider =
+    Provider<void Function(String)>((ref) => (type) {
+          if (type != 'offer.updated' && type != 'offer.request_changed') {
+            return;
+          }
+          ref.read(_chatRealtimeRevisionProvider.notifier).refreshOffers();
+        });

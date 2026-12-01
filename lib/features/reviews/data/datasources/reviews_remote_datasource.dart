@@ -1,3 +1,4 @@
+import '../../../../core/domain/enums/review_target_profile.dart';
 import '../../../../core/network/page_metadata.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../domain/repositories/reviews_repository.dart';
@@ -12,12 +13,14 @@ class ReviewsRemoteDataSource {
 
   Future<PaginatedReviews> getReviewsByTarget(
     String targetId, {
+    required ReviewTargetProfile profile,
     int page = 1,
     int limit = 10,
   }) async {
     final response = await _dioClient.get(
       '/users/$targetId/reviews',
       queryParameters: {
+        'profile': profile.value,
         'page': page,
         'limit': limit,
       },
@@ -109,10 +112,14 @@ class ReviewsRemoteDataSource {
         .toList();
   }
 
-  Future<MyReviewStatus> getMyReview(String targetId, {String? offerId}) async {
+  Future<MyReviewStatus> getMyReview(String targetId,
+      {String? offerId, required ReviewTargetProfile profile}) async {
     final response = await _dioClient.get(
       '/reviews/mine/$targetId',
-      queryParameters: offerId == null ? null : {'offerId': offerId},
+      queryParameters: {
+        'profile': profile.value,
+        if (offerId != null) 'offerId': offerId
+      },
     );
     final data = Map<String, dynamic>.from(response.data as Map);
     final reviewData = data['review'];

@@ -7,6 +7,7 @@ class SparePartWizardStep3 extends StatelessWidget {
   final PartType? selectedPartType;
   final TextEditingController detailsController;
   final TextEditingController? quantityController;
+  final TextEditingController? radiusController;
   final RequestPhotosController photosController;
   final RequestLocationSelection? requestLocation;
   final bool isLocatingLocation;
@@ -23,6 +24,7 @@ class SparePartWizardStep3 extends StatelessWidget {
     this.selectedPartType,
     required this.detailsController,
     this.quantityController,
+    this.radiusController,
     required this.photosController,
     required this.requestLocation,
     this.isLocatingLocation = false,
@@ -133,12 +135,21 @@ class SparePartWizardStep3 extends StatelessWidget {
             badge: 'Requerido',
           ),
           const SizedBox(height: 10),
-          RequestLocationPreview(
-            selection: requestLocation,
-            isLocating: isLocatingLocation,
-            errorMessage: locationError,
-            onTap: onLocationTap,
-          ),
+          if (radiusController != null)
+            RequestSearchArea(
+              controller: radiusController!,
+              selection: requestLocation,
+              isLocating: isLocatingLocation,
+              errorMessage: locationError,
+              onLocationTap: onLocationTap,
+            )
+          else
+            RequestLocationPreview(
+              selection: requestLocation,
+              isLocating: isLocatingLocation,
+              errorMessage: locationError,
+              onTap: onLocationTap,
+            ),
           const SizedBox(height: 32),
           RequestPhotosEditor(controller: photosController),
         ],

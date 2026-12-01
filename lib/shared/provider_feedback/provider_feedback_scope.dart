@@ -1,3 +1,4 @@
+import '../../core/domain/enums/review_target_profile.dart';
 import 'package:flutter/widgets.dart';
 
 /// Datos de presentación que permiten componer reseñas sin importar features.
@@ -6,13 +7,18 @@ class ProviderFeedbackTarget {
   final String profileId;
   final String name;
   final String? offerId;
+  final ReviewTargetProfile targetProfile;
 
   const ProviderFeedbackTarget({
     required this.userId,
     required this.profileId,
     required this.name,
     this.offerId,
-  });
+    ReviewTargetProfile? targetProfile,
+  }) : targetProfile = targetProfile ??
+            (offerId == null
+                ? ReviewTargetProfile.mechanic
+                : ReviewTargetProfile.store);
 }
 
 typedef ProviderFeedbackBuilder = Widget Function(

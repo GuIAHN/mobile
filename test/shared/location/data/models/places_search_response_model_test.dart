@@ -8,16 +8,16 @@ void main() {
         {
           'placeId': 'place-1',
           'name': 'Mall Multiplaza',
-          'formattedAddress': 'Tegucigalpa, Honduras',
-          'latitude': 14.0847,
-          'longitude': -87.1842,
+          'formattedAddress': 'Caracas, Venezuela',
+          'latitude': 10.4930,
+          'longitude': -66.8957,
         },
       ],
       'attributions': ['Proveedor'],
     });
 
     expect(model.results.single.placeId, 'place-1');
-    expect(model.results.single.latitude, 14.0847);
+    expect(model.results.single.latitude, 10.4930);
     expect(model.attributions, ['Proveedor']);
   });
 
@@ -28,9 +28,9 @@ void main() {
           {
             'placeId': 'place-1',
             'name': 'Lugar',
-            'formattedAddress': 'Honduras',
+            'formattedAddress': 'Venezuela',
             'latitude': 'not-a-number',
-            'longitude': -87.1842,
+            'longitude': -66.8957,
           },
         ],
       }),

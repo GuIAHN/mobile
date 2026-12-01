@@ -62,7 +62,7 @@ void main() {
         data: const {
           'id': 'M-T06',
           'title': 'Ventas brutas (GMV)',
-          'unit': 'currency_hnl',
+          'unit': 'currency_usd',
           'availability': 'AVAILABLE',
           'payload': {'value': 1540.75, 'deltaPct': 12.5},
         },
@@ -93,7 +93,7 @@ void main() {
               metric: MetricResult(
                 id: 'M-T06',
                 title: 'Ventas brutas (GMV)',
-                unit: 'currency_hnl',
+                unit: 'currency_usd',
                 availability: 'AVAILABLE',
                 payload: {'value': 0},
               ),

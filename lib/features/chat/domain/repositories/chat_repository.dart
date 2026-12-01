@@ -30,12 +30,15 @@ abstract class ChatRepository {
 
   Future<Either<Failure, ChatConversation>> createQuote({
     required String threadId,
+    String? sellerId,
     String? searchMatchId,
     double? price,
     double? unitPrice,
     double? deliveryCost,
     String? brand,
     String? photoPath,
+    List<String>? sparePhotoUrls,
+    String? message,
   });
 
   Future<Either<Failure, void>> quoteOffer({
@@ -46,6 +49,8 @@ abstract class ChatRepository {
     double? deliveryCost,
     String? brand,
     String? photoPath,
+    List<String>? sparePhotoUrls,
+    String? message,
   });
 
   Future<Either<Failure, String>> startChatFromOffer(String offerId);
@@ -56,7 +61,8 @@ abstract class ChatRepository {
   Future<Either<Failure, ChatConversation>> getConversationDetails(
       String conversationId);
 
-  Future<Either<Failure, void>> buyOffer(String offerId);
+  Future<Either<Failure, void>> buyOffer(String offerId,
+      {required double expectedTotal});
 
   Future<Either<Failure, void>> deliverOffer(String offerId);
 

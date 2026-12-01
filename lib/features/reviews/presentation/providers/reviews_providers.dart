@@ -1,122 +1,118 @@
+export '../../../../shared/review_gate/pending_reviews_provider.dart';
+import '../../../../core/di/review_dependencies.dart';
+export '../../../../core/di/review_dependencies.dart';
+import '../../domain/repositories/reviews_repository.dart';
+import '../../../../core/domain/enums/review_target_profile.dart';
+import '../../../../core/domain/entities/review_target.dart';
+export '../../../../core/domain/enums/review_target_profile.dart';
+export '../../../../core/domain/entities/review_target.dart';
+import '../../../../core/session/profile_generation_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/paged_list_notifier.dart';
 import '../../domain/entities/review.dart';
-import '../../../../core/network/dio_client.dart';
-import '../../../../core/providers/cache_for.dart';
-import '../../../../core/storage/secure_storage.dart';
+import '../../../../core/di/account_session_dependencies.dart';
 import '../../../../core/session/session_generation_provider.dart';
-import '../../data/datasources/reviews_remote_datasource.dart';
-import '../../data/repositories/reviews_repository_impl.dart';
 import '../../domain/entities/my_review_status.dart';
-import '../../domain/entities/pending_review.dart';
-import '../../domain/repositories/reviews_repository.dart';
 import '../../domain/usecases/create_review_usecase.dart';
-import '../../domain/usecases/get_reviews_usecase.dart';
 import '../../domain/usecases/update_review_usecase.dart';
-import '../../domain/usecases/track_provider_contact_usecase.dart';
 
 // ── Dependencies ─────────────────────────────────────────────────────────────
-
-final reviewsRemoteDataSourceProvider =
-    Provider<ReviewsRemoteDataSource>((ref) {
-  return ReviewsRemoteDataSource(ref.watch(dioClientProvider));
-});
-
-final reviewsRepositoryProvider = Provider<ReviewsRepository>((ref) {
-  return ReviewsRepositoryImpl(ref.watch(reviewsRemoteDataSourceProvider));
-});
-
-final getReviewsUseCaseProvider = Provider<GetReviewsUseCase>((ref) {
-  return GetReviewsUseCase(ref.watch(reviewsRepositoryProvider));
-});
-
-final createReviewUseCaseProvider = Provider<CreateReviewUseCase>((ref) {
-  return CreateReviewUseCase(ref.watch(reviewsRepositoryProvider));
-});
-
-final updateReviewUseCaseProvider = Provider<UpdateReviewUseCase>((ref) {
-  return UpdateReviewUseCase(ref.watch(reviewsRepositoryProvider));
-});
-
-final trackProviderContactUseCaseProvider =
-    Provider<TrackProviderContactUseCase>((ref) {
-  return TrackProviderContactUseCase(ref.watch(reviewsRepositoryProvider));
-});
 
 // ── State Providers ──────────────────────────────────────────────────────────
 
 final reviewsProvider = FutureProvider.family
-    .autoDispose<PaginatedReviews, String>((ref, targetId) async {
+    .autoDispose<PaginatedReviews, ReviewTarget>((ref, target) async {
   final useCase = ref.watch(getReviewsUseCaseProvider);
-  final result = await useCase(targetId, page: 1, limit: 20);
+  final result =
+      await useCase(target.userId, profile: target.profile, page: 1, limit: 20);
   return result.fold(
     (failure) => throw Exception(failure.message),
     (paginated) => paginated,
   );
+}, dependencies: [
+  profileGenerationProvider,
+  getReviewsUseCaseProvider,
+  sessionGenerationProvider
+]);
+
+final paginatedReviewsProvider = AsyncNotifierProvider.autoDispose.family<
+        PagedListNotifier<Review, ReviewTarget>,
+        PagedListState<Review>,
+        ReviewTarget>(
+    () => PagedListNotifier(
+          firstPage: (ref, targetId) =>
+              ref.watch(reviewsProvider(targetId).future),
+          nextPage: (ref, targetId, page, pageSize) async {
+            final result = await ref.read(getReviewsUseCaseProvider)(
+                targetId.userId,
+                profile: targetId.profile,
+                page: page,
+                limit: pageSize);
+            return result.fold(
+                (failure) => throw Exception(failure.message), (page) => page);
+          },
+          idOf: (review) => review.id,
+        ),
+    dependencies: [
+      profileGenerationProvider,
+      getReviewsUseCaseProvider,
+      reviewsProvider,
+      sessionGenerationProvider
+    ]);
+
+typedef MyReviewKey = ({
+  String targetId,
+  String? offerId,
+  ReviewTargetProfile profile
 });
-
-final paginatedReviewsProvider = AsyncNotifierProvider.autoDispose
-    .family<PagedListNotifier<Review, String>, PagedListState<Review>, String>(
-  () => PagedListNotifier(
-    firstPage: (ref, targetId) => ref.watch(reviewsProvider(targetId).future),
-    nextPage: (ref, targetId, page, pageSize) async {
-      final result = await ref.read(getReviewsUseCaseProvider)(targetId,
-          page: page, limit: pageSize);
-      return result.fold(
-          (failure) => throw Exception(failure.message), (page) => page);
-    },
-    idOf: (review) => review.id,
-  ),
-);
-
-final pendingReviewsProvider =
-    FutureProvider.autoDispose<List<PendingReview>>((ref) async {
-  ref.watch(sessionGenerationProvider);
-  final result = await ref.watch(reviewsRepositoryProvider).getPendingReviews();
-  final items = result.fold(
-    (failure) => throw Exception(failure.message),
-    (items) => items,
-  );
-  // Keep only successful responses. Transient failures should be retried on
-  // the next visit instead of remaining warm for the whole cache window.
-  ref.cacheFor(const Duration(minutes: 2));
-  return items;
-});
-
-typedef MyReviewKey = ({String targetId, String? offerId});
 
 final myReviewProvider = FutureProvider.family
     .autoDispose<MyReviewStatus, MyReviewKey>((ref, key) async {
   ref.watch(sessionGenerationProvider);
-  final result = await ref
-      .watch(reviewsRepositoryProvider)
-      .getMyReview(key.targetId, offerId: key.offerId);
+  final result = await ref.watch(getMyReviewUseCaseProvider)(key.targetId,
+      offerId: key.offerId, profile: key.profile);
   return result.fold(
     (failure) => throw Exception(failure.message),
     (status) => status,
   );
-});
+}, dependencies: [
+  profileGenerationProvider,
+  getMyReviewUseCaseProvider,
+  sessionGenerationProvider
+]);
 
 final hasContactedProviderProvider = FutureProvider.family
     .autoDispose<bool, String>((ref, providerProfileId) async {
   ref.watch(sessionGenerationProvider);
   return ref
-      .watch(secureStorageProvider)
+      .watch(reviewMemoryUseCaseProvider)
       .hasContactedProvider(providerProfileId);
-});
+}, dependencies: [
+  profileGenerationProvider,
+  reviewMemoryUseCaseProvider,
+  sessionGenerationProvider
+]);
 
 final handledStoreReviewProvider = FutureProvider.family
     .autoDispose<bool, String>((ref, conversationId) async {
   ref.watch(sessionGenerationProvider);
-  return ref.watch(secureStorageProvider).hasHandledStoreReview(conversationId);
-});
+  return ref
+      .watch(reviewMemoryUseCaseProvider)
+      .hasHandledStoreReview(conversationId);
+}, dependencies: [
+  profileGenerationProvider,
+  reviewMemoryUseCaseProvider,
+  sessionGenerationProvider
+]);
 
 Future<void> markStoreReviewHandled(
   WidgetRef ref,
   String conversationId,
 ) async {
-  await ref.read(secureStorageProvider).markStoreReviewHandled(conversationId);
+  await ref
+      .read(reviewMemoryUseCaseProvider)
+      .markStoreReviewHandled(conversationId);
   ref.invalidate(handledStoreReviewProvider(conversationId));
 }
 
@@ -125,7 +121,7 @@ Future<bool> registerProviderContact(
   required String providerProfileId,
   required String channel,
 }) async {
-  final storage = ref.read(secureStorageProvider);
+  final storage = ref.read(reviewMemoryUseCaseProvider);
   final result = await ref.read(trackProviderContactUseCaseProvider)(
       providerProfileId, channel);
   return result.fold<Future<bool>>(
@@ -163,6 +159,7 @@ class CreateReviewNotifier extends StateNotifier<AsyncValue<void>> {
       comentario: comentario,
     );
 
+    if (!mounted) return false;
     return result.fold(
       (failure) {
         state = AsyncValue.error(failure.message, StackTrace.current);
@@ -186,6 +183,7 @@ class CreateReviewNotifier extends StateNotifier<AsyncValue<void>> {
       rating: rating,
       comentario: comentario,
     );
+    if (!mounted) return false;
     return result.fold(
       (failure) {
         state = AsyncValue.error(failure.message, StackTrace.current);
@@ -207,4 +205,9 @@ final createReviewProvider =
     ref.watch(createReviewUseCaseProvider),
     ref.watch(updateReviewUseCaseProvider),
   );
-});
+}, dependencies: [
+  profileGenerationProvider,
+  createReviewUseCaseProvider,
+  sessionGenerationProvider,
+  updateReviewUseCaseProvider
+]);

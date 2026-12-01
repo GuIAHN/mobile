@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:guiautomotriz_mobile/core/router/route_names.dart';
 import 'package:guiautomotriz_mobile/features/reviews/domain/entities/my_review_status.dart';
-import 'package:guiautomotriz_mobile/features/reviews/domain/entities/pending_review.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/pending_review.dart';
 import 'package:guiautomotriz_mobile/features/reviews/domain/entities/review.dart';
 import 'package:guiautomotriz_mobile/features/reviews/domain/repositories/reviews_repository.dart';
 import 'package:guiautomotriz_mobile/features/reviews/presentation/pages/pending_reviews_page.dart';
@@ -129,7 +129,8 @@ void main() {
     final repository = _MockReviewsRepository();
     when(repository.getPendingReviews)
         .thenAnswer((_) async => const Right([stalePending]));
-    when(() => repository.getMyReview('mechanic-user-1')).thenAnswer(
+    when(() => repository.getMyReview('mechanic-user-1',
+        profile: ReviewTargetProfile.mechanic)).thenAnswer(
       (_) async => Right(MyReviewStatus(
         hasReviewed: true,
         review: existingReview,
@@ -195,7 +196,8 @@ void main() {
     final repository = _MockReviewsRepository();
     when(repository.getPendingReviews)
         .thenAnswer((_) async => const Right([stalePending]));
-    when(() => repository.getMyReview('mechanic-user-1')).thenAnswer(
+    when(() => repository.getMyReview('mechanic-user-1',
+        profile: ReviewTargetProfile.mechanic)).thenAnswer(
       (_) async => Right(MyReviewStatus(
         hasReviewed: true,
         review: existingReview,

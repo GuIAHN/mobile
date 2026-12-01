@@ -15,7 +15,7 @@ import '../../providers/home_providers.dart';
 import '../icon_mapper.dart';
 import '../provider_photo.dart';
 import '../../../../../shared/widgets/section_header.dart';
-import '../../../../chat/presentation/widgets/_atoms/card_tokens.dart';
+import '../../../../../shared/widgets/card_tokens.dart';
 
 const double _providerCardRadius = AppSpacing.radiusLg;
 const double _sectionHorizontalInset = AppSpacing.xl;

@@ -6,7 +6,8 @@ class ResponseUnwrapInterceptor extends Interceptor {
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {
     final responseData = response.data;
-    if (responseData is Map<String, dynamic> && responseData.containsKey('data')) {
+    if (responseData is Map<String, dynamic> &&
+        responseData.containsKey('data')) {
       response.data = responseData['data'];
     }
     super.onResponse(response, handler);

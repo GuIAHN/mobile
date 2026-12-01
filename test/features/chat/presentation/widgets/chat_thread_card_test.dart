@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guiautomotriz_mobile/core/domain/enums/service_type.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/store_seller.dart';
 import 'package:guiautomotriz_mobile/features/chat/domain/entities/chat_thread.dart';
 import 'package:guiautomotriz_mobile/features/chat/domain/repositories/chat_repository.dart';
 import 'package:guiautomotriz_mobile/features/chat/presentation/providers/chat_providers.dart';
@@ -12,6 +13,73 @@ import 'package:mocktail/mocktail.dart';
 class _MockChatRepository extends Mock implements ChatRepository {}
 
 void main() {
+  testWidgets(
+      'sales display assigned sellers and only unassigned sales say Tienda',
+      (tester) async {
+    final sellers = [
+      const StoreSeller(id: 'ana', name: 'Ana'),
+      const StoreSeller(id: 'beto', name: 'Beto'),
+      const StoreSeller(id: 'old', name: 'Anterior', deleted: true),
+      null,
+    ];
+    for (final seller in sellers) {
+      final thread = ChatThread(
+          id: 'r',
+          title: 'Toyota Corolla',
+          requestType: ServiceType.spareParts,
+          unreadCount: 0,
+          conversationCount: 1,
+          lastActivityAt: DateTime.utc(2026),
+          hasOffer: true,
+          offerId: 'o',
+          offerStatus: 'DELIVERED',
+          seller: seller);
+      await tester.pumpWidget(ProviderScope(
+          child: MaterialApp(
+              home: Scaffold(
+                  body: SingleChildScrollView(
+                      child: ChatThreadCard(
+                          thread: thread,
+                          onTap: () {},
+                          onViewDetail: () {}))))));
+      await tester.pumpAndSettle();
+      final expected = seller == null
+          ? 'Vendedor: Tienda'
+          : 'Vendedor: ${seller.name}${seller.deleted ? ' · Eliminado' : ''}';
+      expect(find.text(expected), findsOneWidget);
+      if (seller != null) expect(find.text('Vendedor: Tienda'), findsNothing);
+    }
+  });
+
+  testWidgets('store request preview uses the first attached photo as cover',
+      (tester) async {
+    final thread = ChatThread(
+        id: 'r',
+        title: 'Chevrolet C-20',
+        requestType: ServiceType.spareParts,
+        unreadCount: 0,
+        conversationCount: 1,
+        lastActivityAt: DateTime.utc(2026),
+        photoUrls: const ['/uploads/cover.jpg', '/uploads/second.jpg'],
+        hasOffer: true,
+        offerId: 'offer',
+        offerStatus: 'INQUIRY');
+    await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+            home: Scaffold(
+                body: SingleChildScrollView(
+                    child: ChatThreadCard(
+                        thread: thread, onTap: () {}, onViewDetail: () {}))))));
+    await tester.pumpAndSettle();
+    final images = tester.widgetList<Image>(find.byType(Image));
+    expect(
+        images.any((image) =>
+            image.image is NetworkImage &&
+            (image.image as NetworkImage).url.endsWith('/uploads/cover.jpg')),
+        isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [320.0, 430.0]) {
     for (final purchased in [false, true]) {
       testWidgets(

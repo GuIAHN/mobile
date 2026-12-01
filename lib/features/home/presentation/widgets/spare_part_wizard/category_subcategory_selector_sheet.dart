@@ -9,9 +9,9 @@ import '../../../../../core/theme/app_icons.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_typography.dart';
 import '../../../../../shared/utils/search_text_normalizer.dart';
-import '../../../../catalog/domain/entities/category.dart';
-import '../../../../catalog/domain/entities/category_node.dart';
-import '../../../../catalog/presentation/providers/catalog_providers.dart';
+import '../../../../../shared/catalog/domain/entities/category.dart';
+import '../../../../../shared/catalog/domain/entities/category_node.dart';
+import '../../../../../shared/catalog/presentation/providers/catalog_providers.dart';
 
 class CategorySubcategoryResult {
   final Category category;

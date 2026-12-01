@@ -157,9 +157,9 @@ void main() {
           PlaceSearchResult(
             placeId: 'place-1',
             name: 'Mall Multiplaza',
-            formattedAddress: 'Tegucigalpa, Francisco Morazán, Honduras',
-            latitude: 14.0847,
-            longitude: -87.1842,
+            formattedAddress: 'Caracas, Distrito Capital, Venezuela',
+            latitude: 10.4930,
+            longitude: -66.8957,
           ),
         ],
       ),
@@ -202,15 +202,15 @@ void main() {
     await tester.tap(find.text('Mall Multiplaza'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Tegucigalpa, Francisco Morazán, Honduras'),
+      find.text('Caracas, Distrito Capital, Venezuela'),
       findsOneWidget,
     );
 
     await tester.tap(find.byKey(const Key('confirm-request-location')));
     await tester.pumpAndSettle();
 
-    expect(result?.latitude, 14.0847);
-    expect(result?.longitude, -87.1842);
+    expect(result?.latitude, 10.4930);
+    expect(result?.longitude, -66.8957);
     expect(result?.source, RequestLocationSource.search);
   });
 
@@ -249,7 +249,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('request-location-search')),
-      'Tegucigalpa',
+      'Caracas',
     );
     await tester.tap(
       find.byKey(const Key('submit-request-location-search')),
@@ -327,8 +327,8 @@ void main() {
     await tester.pumpWidget(
       _testApp(
         initialSelection: const RequestLocationSelection(
-          latitude: 14.0723,
-          longitude: -87.1921,
+          latitude: 10.4806,
+          longitude: -66.9036,
           source: RequestLocationSource.profile,
         ),
         onResult: (value) => result = value,

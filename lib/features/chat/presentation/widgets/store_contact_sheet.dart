@@ -8,8 +8,8 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/extensions.dart';
 import '../../../../shared/utils/subcategory_presentation.dart';
-import '../../../home/presentation/providers/home_providers.dart';
-import '../../../home/presentation/widgets/provider_detail_widgets.dart';
+import '../../../../core/session/search_vehicle_context.dart';
+import '../../../../shared/widgets/provider_detail_widgets.dart';
 import '../../domain/entities/chat_conversation.dart';
 
 /// Confirmación de compra y punto de acceso a los datos reales de la tienda.

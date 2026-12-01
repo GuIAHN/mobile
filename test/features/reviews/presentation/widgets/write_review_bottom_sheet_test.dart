@@ -1,3 +1,4 @@
+import 'package:guiautomotriz_mobile/core/composition/app_data_refresh_integration.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -29,7 +30,8 @@ void main() {
         rating: 5,
         createdAt: DateTime.utc(2026, 10, 18),
         authorName: 'Cliente');
-    when(() => repository.getMyReview('store-user', offerId: 'offer-2'))
+    when(() => repository.getMyReview('store-user',
+            offerId: 'offer-2', profile: ReviewTargetProfile.store))
         .thenAnswer(
             (_) async => const Right(MyReviewStatus(hasReviewed: false)));
     when(() => repository.createReview(
@@ -77,7 +79,9 @@ void main() {
           return [];
         }),
       ],
-      child: MaterialApp.router(routerConfig: router),
+      child: MaterialApp.router(
+          builder: (context, child) => AppDataRefreshIntegration(child: child!),
+          routerConfig: router),
     ));
     await tester.pumpAndSettle();
     expect(purchasesLoads, 1);

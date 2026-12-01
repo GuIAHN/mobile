@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatters.dart';
-import '../../../../core/utils/quote_amounts.dart';
 import '../../../../shared/utils/subcategory_presentation.dart';
 import '../../domain/entities/chat_conversation.dart';
 
@@ -22,6 +21,9 @@ class ConfirmPurchaseDialog extends StatelessWidget {
     return showDialog<bool>(
       context: context,
       barrierDismissible: true,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (_) => ConfirmPurchaseDialog(details: details),
     );
   }
@@ -37,8 +39,7 @@ class ConfirmPurchaseDialog extends StatelessWidget {
       fallback: 'Repuesto solicitado',
     );
 
-    final total = details.totalCost ??
-        QuoteAmounts.total(details.price, details.deliveryCost);
+    final total = details.purchaseTotal;
     final priceStr =
         total != null ? Formatters.currency(total) : 'Precio a coordinar';
     final usesLargeText = MediaQuery.textScalerOf(context).scale(16) > 20;
@@ -252,10 +253,14 @@ class ConfirmPurchaseDialog extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: () {
-                      HapticFeedback.mediumImpact();
-                      Navigator.pop(context, true);
-                    },
+                    onPressed: total == null
+                        ? null
+                        : () {
+                            if (!MediaQuery.disableAnimationsOf(context)) {
+                              HapticFeedback.mediumImpact();
+                            }
+                            Navigator.pop(context, true);
+                          },
                     style: ElevatedButton.styleFrom(
                       minimumSize: const Size(48, 48),
                       backgroundColor: AppColors.primary,

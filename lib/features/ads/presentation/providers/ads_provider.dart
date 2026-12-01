@@ -1,47 +1,17 @@
+import '../../../../core/di/ads_dependencies.dart';
+export '../../../../core/di/ads_dependencies.dart';
+import '../../../../core/session/profile_generation_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/domain/enums/service_type.dart';
 import '../../../../core/providers/cache_for.dart';
-import '../../../home/domain/entities/promo.dart';
-import '../../../../core/network/dio_client.dart';
+import '../../../../core/domain/entities/promo.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/session/session_generation_provider.dart';
 import '../../domain/entities/ad.dart';
-import '../../domain/repositories/ad_repository.dart';
-import '../../domain/usecases/get_ads_usecase.dart';
-import '../../domain/usecases/track_ad_click_usecase.dart';
-import '../../domain/usecases/track_ad_impression_usecase.dart';
-import '../../data/datasources/ad_remote_datasource.dart';
-import '../../data/repositories/ad_repository_impl.dart';
 
 // --- Data Layer ---
 
-final adRemoteDataSourceProvider = Provider<AdRemoteDataSource>((ref) {
-  final dioClient = ref.watch(dioClientProvider);
-  return AdRemoteDataSource(dioClient.dio);
-});
-
-final adRepositoryProvider = Provider<AdRepository>((ref) {
-  final remoteDataSource = ref.watch(adRemoteDataSourceProvider);
-  return AdRepositoryImpl(remoteDataSource);
-});
-
 // --- Domain Layer ---
-
-final getAdsUseCaseProvider = Provider<GetAdsUseCase>((ref) {
-  final repository = ref.watch(adRepositoryProvider);
-  return GetAdsUseCase(repository);
-});
-
-final trackAdImpressionUseCaseProvider =
-    Provider<TrackAdImpressionUseCase>((ref) {
-  final repository = ref.watch(adRepositoryProvider);
-  return TrackAdImpressionUseCase(repository);
-});
-
-final trackAdClickUseCaseProvider = Provider<TrackAdClickUseCase>((ref) {
-  final repository = ref.watch(adRepositoryProvider);
-  return TrackAdClickUseCase(repository);
-});
 
 // --- Presentation Layer ---
 
@@ -56,7 +26,11 @@ final adsFeedProvider = FutureProvider.autoDispose<List<Ad>>((ref) async {
     (failure) => throw Exception(failure.message),
     (ads) => ads,
   );
-});
+}, dependencies: [
+  profileGenerationProvider,
+  getAdsUseCaseProvider,
+  userLocationProvider
+]);
 
 /// Adaptador que toma exclusivamente los Ads del backend y los convierte en
 /// Promos para la UI.
@@ -74,7 +48,7 @@ final adsAsPromosProvider = FutureProvider.family
       ctaUrl: ad.ctaUrl,
     );
   }).toList();
-});
+}, dependencies: [profileGenerationProvider, adsFeedProvider]);
 
 // --- Tracking State ---
 
@@ -137,5 +111,11 @@ class AdTrackerNotifier extends Notifier<Set<String>> {
 }
 
 final adTrackerProvider = NotifierProvider<AdTrackerNotifier, Set<String>>(
-  AdTrackerNotifier.new,
-);
+    AdTrackerNotifier.new,
+    dependencies: [
+      profileGenerationProvider,
+      sessionGenerationProvider,
+      userLocationProvider,
+      trackAdImpressionUseCaseProvider,
+      trackAdClickUseCaseProvider
+    ]);

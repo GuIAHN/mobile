@@ -1,3 +1,4 @@
+import '../../../../core/domain/enums/review_target_profile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,7 +8,7 @@ import '../../../../shared/provider_feedback/provider_feedback_scope.dart';
 import '../../domain/entities/provider_detail.dart';
 import '../providers/home_providers.dart';
 import 'provider_detail_header.dart';
-import 'provider_detail_widgets.dart';
+import '../../../../shared/widgets/provider_detail_widgets.dart';
 import 'provider_overview_card.dart';
 import 'provider_contact_bar.dart';
 
@@ -43,6 +44,9 @@ class ServiceProviderDetailView extends ConsumerWidget {
         ? null
         : ProviderFeedbackTarget(
             userId: detail.userId!,
+            targetProfile: isStore
+                ? ReviewTargetProfile.store
+                : ReviewTargetProfile.mechanic,
             profileId: detail.id,
             name: detail.nombre,
             offerId: reviewOfferId,

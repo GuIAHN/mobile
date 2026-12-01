@@ -1,7 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:equatable/equatable.dart';
 import '../../../../core/error/failures.dart';
-import '../entities/user.dart';
+import '../../../../core/domain/entities/user.dart';
 import '../repositories/auth_repository.dart';
 
 /// Parámetros del caso de uso de registro.

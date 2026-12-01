@@ -1,3 +1,11 @@
+import 'core/composition/app_data_refresh_integration.dart';
+import 'core/composition/store_sellers_integration.dart';
+import 'core/composition/profile_setup_integration.dart';
+import 'features/chat/presentation/providers/chat_providers.dart';
+import 'features/auth/presentation/widgets/profile_switcher.dart';
+import 'core/session/profile_transport_gate.dart';
+import 'core/session/profile_data_scope.dart';
+import 'core/session/session_generation_provider.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9,13 +17,14 @@ import 'shared/widgets/app_notification_host.dart';
 import 'shared/widgets/maintenance_page.dart';
 import 'shared/widgets/app_update_gate.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
-import 'features/auth/presentation/providers/auth_state.dart';
+import 'core/session/auth_state.dart';
 import 'core/services/socket_service.dart';
-import 'core/session/session_state_coordinator.dart';
+import 'core/composition/session_state_coordinator.dart';
 import 'core/notifications/foreground_notification_toast_provider.dart';
 import 'core/notifications/notification_model.dart';
-import 'features/notifications/presentation/providers/notifications_providers.dart';
-import 'features/notifications/services/notification_route_resolver.dart';
+import 'core/notifications/notification_route_resolver.dart';
+import 'core/composition/profile_notification_navigation.dart';
+import 'core/domain/enums/user_role.dart';
 import 'core/notifications/push_notifications_service.dart';
 
 class GuiAutomotrizApp extends ConsumerStatefulWidget {
@@ -29,6 +38,7 @@ class _GuiAutomotrizAppState extends ConsumerState<GuiAutomotrizApp>
     with WidgetsBindingObserver {
   StreamSubscription<void>? _authenticationRecoverySub;
   StreamSubscription<NotificationTap>? _notificationTapSub;
+  StreamSubscription<NotificationTap>? _foregroundPushSub;
   bool _recoveringRealtime = false;
   NotificationTap? _pendingNotificationTap;
   String? _lastNotificationTapKey;
@@ -43,6 +53,15 @@ class _GuiAutomotrizAppState extends ConsumerState<GuiAutomotrizApp>
         .listen((_) => unawaited(_recoverRealtimeSession(verifySession: true)));
     _notificationTapSub = PushNotificationsService.onNotificationTap
         .listen(_queueNotificationTap);
+    _foregroundPushSub =
+        PushNotificationsService.onForegroundNotification.listen((tap) {
+      if (!mounted ||
+          ref.read(authProvider).status != AuthStatus.authenticated ||
+          ref.read(socketServiceProvider).isConnected) {
+        return;
+      }
+      ref.read(refreshOfferNotificationProvider)(tap.type);
+    });
     final initialTap = PushNotificationsService.takeInitialNotificationTap();
     if (initialTap != null) _pendingNotificationTap = initialTap;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -69,13 +88,14 @@ class _GuiAutomotrizAppState extends ConsumerState<GuiAutomotrizApp>
       // lets AuthInterceptor rotate an expired JWT. A normal app resume only
       // asks the socket to reconnect when needed; it must not refetch the full
       // profile or tear down a healthy transport on every foreground event.
-      if (verifySession) {
+      if (verifySession || ref.read(authProvider).user?.profiles != null) {
         await ref.read(authProvider.notifier).refreshUser();
         if (!mounted ||
             ref.read(authProvider).status != AuthStatus.authenticated) {
           return;
         }
       }
+      if (ref.read(profileTransportGateProvider).blocked) return;
       await ref.read(socketServiceProvider).connect();
     } catch (error) {
       debugPrint('[Realtime] No se pudo recuperar la conexión: $error');
@@ -97,6 +117,7 @@ class _GuiAutomotrizAppState extends ConsumerState<GuiAutomotrizApp>
     }
 
     final tap = _pendingNotificationTap!;
+    ref.read(refreshOfferNotificationProvider)(tap.type);
     final destination = NotificationRouteResolver.resolve(
       type: tap.type,
       data: tap.data,
@@ -111,39 +132,23 @@ class _GuiAutomotrizAppState extends ConsumerState<GuiAutomotrizApp>
       _lastNotificationTapKey = tapKey;
     }
 
-    if (tap.notificationId != null) {
-      unawaited(_markNotificationRead(tap.notificationId!));
-    }
-    _pushNotificationDestination(destination);
+    unawaited(ref.read(profileNotificationNavigationProvider).open(
+        destination: destination,
+        target: NotificationRouteResolver.requiredProfile(
+            type: tap.type, data: tap.data),
+        notificationId: tap.notificationId,
+        type: tap.type));
   }
 
   void _openInAppNotification(NotificationModel notification) {
     final destination = notification.destinationPath;
     if (destination == null) return;
-    if (notification.sourceId != null) {
-      unawaited(_markNotificationRead(notification.sourceId!));
-    }
-    _pushNotificationDestination(destination);
-  }
-
-  void _pushNotificationDestination(String destination) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final router = ref.read(appRouterProvider);
-      final current = router.routerDelegate.currentConfiguration.uri.toString();
-      if (current == destination) return;
-      unawaited(router.push<void>(destination));
-    });
-  }
-
-  Future<void> _markNotificationRead(String notificationId) async {
-    final result = await ref.read(markNotificationReadUseCaseProvider)(
-      notificationId,
-    );
-    result.fold(
-      (_) {},
-      (_) => ref.invalidate(unreadNotificationsCountProvider),
-    );
+    unawaited(ref.read(profileNotificationNavigationProvider).open(
+        destination: destination,
+        target: notification.targetProfile == null
+            ? null
+            : UserRole.fromString(notification.targetProfile),
+        notificationId: notification.sourceId));
   }
 
   @override
@@ -151,6 +156,7 @@ class _GuiAutomotrizAppState extends ConsumerState<GuiAutomotrizApp>
     WidgetsBinding.instance.removeObserver(this);
     _authenticationRecoverySub?.cancel();
     _notificationTapSub?.cancel();
+    _foregroundPushSub?.cancel();
     super.dispose();
   }
 
@@ -202,6 +208,11 @@ class _GuiAutomotrizAppState extends ConsumerState<GuiAutomotrizApp>
       routerConfig: router,
       builder: (context, child) {
         final authState = ref.watch(authProvider);
+        final blocked = ref.watch(
+            profileTransportGateProvider.select((state) => state.blocked));
+        final accountGeneration = ref.watch(sessionGenerationProvider);
+        final scopeKey =
+            '${authState.user?.id}:${authState.user?.role.value}:${authState.profileRevision}:$accountGeneration';
         return AppUpdateGate(
           backButtonDispatcher: router.backButtonDispatcher,
           child: AppNotificationHost(
@@ -209,10 +220,28 @@ class _GuiAutomotrizAppState extends ConsumerState<GuiAutomotrizApp>
             child: Stack(
               fit: StackFit.expand,
               children: [
-                child ?? const SizedBox.shrink(),
+                ProfileDataScope(
+                  key: ValueKey(scopeKey),
+                  generation: accountGeneration + authState.profileRevision,
+                  transportEpoch: ref.read(profileTransportGateProvider).epoch,
+                  child: AppDataRefreshIntegration(
+                      child: StoreSellersIntegration(
+                          child: ProfileSetupIntegration(
+                              child: Offstage(
+                    offstage: blocked ||
+                        authState.profileTransition != ProfileTransition.idle,
+                    child: child ?? const SizedBox.shrink(),
+                  )))),
+                ),
+                if (authState.isAuthenticated &&
+                    (blocked ||
+                        authState.profileTransition != ProfileTransition.idle))
+                  const ProfileTransitionView(),
                 if (authState.status == AuthStatus.error &&
                     authState.user == null)
                   MaintenancePage(
+                    onRetry: () =>
+                        ref.read(authProvider.notifier).checkAuthStatus(),
                     message: authState.errorMessage ??
                         'El sistema está en mantenimiento.',
                   ),

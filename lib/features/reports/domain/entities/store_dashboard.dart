@@ -1,3 +1,4 @@
+import 'seller_sales.dart';
 import 'package:equatable/equatable.dart';
 
 class DashboardResponse extends Equatable {
@@ -83,6 +84,7 @@ class MetricResult extends Equatable {
   final String? subtitle;
   final String unit;
   final String availability;
+  final SellerSales? sellerSales;
   final Map<String, dynamic> payload;
   final String? computedAt;
 
@@ -92,6 +94,7 @@ class MetricResult extends Equatable {
     this.subtitle,
     required this.unit,
     required this.availability,
+    this.sellerSales,
     required this.payload,
     this.computedAt,
   });
@@ -103,6 +106,7 @@ class MetricResult extends Equatable {
         subtitle,
         unit,
         availability,
+        sellerSales,
         payload,
         computedAt,
       ];

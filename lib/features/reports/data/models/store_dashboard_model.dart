@@ -1,3 +1,4 @@
+import 'seller_sales_model.dart';
 import '../../domain/entities/store_dashboard.dart';
 
 class DashboardResponseModel extends DashboardResponse {
@@ -63,6 +64,7 @@ class MetricResultModel extends MetricResult {
     super.subtitle,
     required super.unit,
     required super.availability,
+    super.sellerSales,
     required super.payload,
     super.computedAt,
   });
@@ -75,6 +77,7 @@ class MetricResultModel extends MetricResult {
       subtitle: json['subtitle'] as String?,
       unit: json['unit'] as String? ?? '',
       availability: json['availability'] as String? ?? '',
+      sellerSales: json['id'] == 'M-T14' ? SellerSalesModel.parse(json) : null,
       payload:
           rawPayload is Map ? Map<String, dynamic>.from(rawPayload) : const {},
       computedAt: json['computedAt'] as String?,

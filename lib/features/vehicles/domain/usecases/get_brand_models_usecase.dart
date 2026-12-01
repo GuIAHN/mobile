@@ -1,6 +1,6 @@
 import 'package:dartz/dartz.dart';
 import '../../../../core/error/failures.dart';
-import '../entities/car_model.dart';
+import '../../../../core/domain/entities/car_model.dart';
 import '../repositories/vehicle_repository.dart';
 
 class GetBrandModelsUseCase {

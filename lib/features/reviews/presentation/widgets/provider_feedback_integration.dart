@@ -14,10 +14,11 @@ class ProviderFeedbackIntegration extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => ProviderFeedbackScope(
-        buildReviewsButton: (target) =>
-            ProviderReviewsButton(targetId: target.userId),
+        buildReviewsButton: (target) => ProviderReviewsButton(
+            targetId: target.userId, targetProfile: target.targetProfile),
         buildReviewAction: (target) => ProviderReviewActionCard(
           targetId: target.userId,
+          targetProfile: target.targetProfile,
           providerProfileId: target.profileId,
           providerName: target.name,
           offerId: target.offerId,

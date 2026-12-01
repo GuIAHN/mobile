@@ -26,7 +26,32 @@ void main() {
     expect(payload['quantity'], 4);
     expect(payload['photoUrls'], ['one', 'two']);
     expect(payload.containsKey('photoUrl'), isFalse);
+    expect(payload.containsKey('radiusKm'), isFalse);
   });
+
+  for (final radius in [5, 500, 2000]) {
+    test('publishes the chosen $radius km radius and coordinates', () async {
+      final client = _MockDioClient();
+      when(() => client.post<Map<String, dynamic>>('/search',
+              data: any(named: 'data')))
+          .thenAnswer((_) async => Response(
+              requestOptions: RequestOptions(path: '/search'),
+              data: {'id': 'r'}));
+      await SearchRemoteDatasourceImpl(client).createSearchRequest(
+        userCarId: 'car',
+        subcategoryId: 'part',
+        radioKm: radius,
+        lat: 10.48,
+        lon: -66.90,
+      );
+      final payload = verify(() => client.post<Map<String, dynamic>>('/search',
+          data: captureAny(named: 'data'))).captured.single as Map;
+      expect(payload['radiusKm'], radius);
+      expect(payload['radiusKm'], isA<int>());
+      expect(payload['lat'], 10.48);
+      expect(payload['lon'], -66.90);
+    });
+  }
 
   test('editing sends only description and the complete photo list', () async {
     final client = _MockDioClient();
