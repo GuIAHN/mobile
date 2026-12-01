@@ -87,6 +87,21 @@ void main() {
     expect(find.text(conversation().formattedPrice), findsOneWidget);
   });
 
+  testWidgets('a chat without visible messages has no fabricated timestamp',
+      (tester) async {
+    await pumpCard(tester,
+        value: const ChatConversation(
+          id: 'empty',
+          threadId: 'request',
+          participantName: 'Repuestos Central',
+          lastMessage: '',
+          unreadCount: 0,
+          lastMessageAt: null,
+        ));
+    expect(find.textContaining(RegExp(r'hace|Ahora|ahora')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [320.0, 430.0]) {
     testWidgets('store hides buyer name, photo and preview author at $width',
         (tester) async {

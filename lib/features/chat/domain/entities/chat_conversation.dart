@@ -20,7 +20,10 @@ class ChatConversation extends Equatable {
   /// conocen. `null` conserva compatibilidad con respuestas antiguas.
   final bool? lastMessageIsFromMe;
   final int unreadCount;
-  final DateTime lastMessageAt;
+
+  /// Null until the conversation has a visible message.
+  final DateTime? lastMessageAt;
+  final DateTime? createdAt;
 
   final String? offerId;
   final String? offerStatus;
@@ -85,6 +88,7 @@ class ChatConversation extends Equatable {
     this.lastMessageIsFromMe,
     required this.unreadCount,
     required this.lastMessageAt,
+    this.createdAt,
     this.offerId,
     this.offerStatus,
     this.searchMatchId,
@@ -171,6 +175,18 @@ class ChatConversation extends Equatable {
 
   String get realtimeConversationId => conversationId ?? id;
 
+  /// Quotes without messages keep their publication date for sorting.
+  DateTime? get activityAt => lastMessageAt ?? createdAt;
+
+  static int compareRecent(ChatConversation a, ChatConversation b) {
+    final aDate = a.activityAt;
+    final bDate = b.activityAt;
+    final byDate = aDate == null
+        ? (bDate == null ? 0 : 1)
+        : (bDate == null ? -1 : bDate.compareTo(aDate));
+    return byDate != 0 ? byDate : b.id.compareTo(a.id);
+  }
+
   /// Una consulta sin precio abre un chat, pero todavía no es una cotización.
   bool get hasFormalQuote => !isInquiry && price != null;
 
@@ -189,7 +205,7 @@ class ChatConversation extends Equatable {
     required String lastMessage,
     required bool lastMessageIsFromMe,
     required int unreadCount,
-    required DateTime lastMessageAt,
+    required DateTime? lastMessageAt,
   }) {
     return ChatConversation(
       id: id,
@@ -201,6 +217,7 @@ class ChatConversation extends Equatable {
       lastMessageIsFromMe: lastMessageIsFromMe,
       unreadCount: unreadCount,
       lastMessageAt: lastMessageAt,
+      createdAt: createdAt,
       offerId: offerId,
       offerStatus: offerStatus,
       searchMatchId: searchMatchId,
@@ -261,6 +278,7 @@ class ChatConversation extends Equatable {
         lastMessageIsFromMe,
         unreadCount,
         lastMessageAt,
+        createdAt,
         offerId,
         offerStatus,
         searchMatchId,

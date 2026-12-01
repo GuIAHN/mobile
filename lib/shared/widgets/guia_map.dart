@@ -1,12 +1,16 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as google;
 import 'package:latlong2/latlong.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_icons.dart';
+import '../../core/theme/app_typography.dart';
 import 'guia_google_map.dart';
 
 class GuiaMap extends StatefulWidget {
@@ -20,6 +24,7 @@ class GuiaMap extends StatefulWidget {
   final ValueChanged<LatLng>? onTap;
   final EdgeInsets mapPadding;
   final bool showCoordinateLabel;
+  final double? radiusMeters;
 
   const GuiaMap({
     super.key,
@@ -33,6 +38,7 @@ class GuiaMap extends StatefulWidget {
     this.onTap,
     this.mapPadding = EdgeInsets.zero,
     this.showCoordinateLabel = true,
+    this.radiusMeters,
   });
 
   @override
@@ -45,6 +51,8 @@ class _GuiaMapState extends State<GuiaMap> {
   bool _isReady = false;
   bool _mapError = false;
   int _mapRevision = 0;
+  double? _radiusZoom;
+  Size _mapSize = Size.zero;
 
   @override
   void initState() {
@@ -56,11 +64,42 @@ class _GuiaMapState extends State<GuiaMap> {
   void didUpdateWidget(covariant GuiaMap oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.point != widget.point) {
-      _controller?.animateCamera(
-        google.CameraUpdate.newLatLng(_googlePoint(widget.point)),
-      );
+      _moveCamera(google.CameraUpdate.newLatLng(_googlePoint(widget.point)));
       if (_mapError) _retryMap();
     }
+  }
+
+  void _moveCamera(google.CameraUpdate update) {
+    final controller = _controller;
+    if (controller == null) return;
+    final movement = MediaQuery.disableAnimationsOf(context)
+        ? controller.moveCamera(update)
+        : controller.animateCamera(update);
+    unawaited(movement.catchError((Object error) {
+      if (mounted) setState(() => _mapError = true);
+    }));
+  }
+
+  double _zoomForRadius() {
+    // Web Mercator resolution in metres per logical pixel at this latitude.
+    final metresPerPixel =
+        156543.03392 * math.cos(widget.point.latitude * math.pi / 180);
+    final diameter = (widget.radiusMeters ?? 1000) * 2;
+    final available = math.max(
+        48.0,
+        math.min(
+              _mapSize.width - widget.mapPadding.horizontal,
+              _mapSize.height - widget.mapPadding.vertical,
+            ) -
+            80);
+    return (math.log(metresPerPixel * available / diameter) / math.ln2)
+        .clamp(0.0, 20.0);
+  }
+
+  void _fitRadius() {
+    _radiusZoom = _zoomForRadius();
+    _moveCamera(google.CameraUpdate.newLatLngZoom(
+        _googlePoint(widget.point), _radiusZoom!));
   }
 
   @override
@@ -89,6 +128,7 @@ class _GuiaMapState extends State<GuiaMap> {
         _isReady = true;
         _mapError = false;
       });
+      if (widget.radiusMeters != null) _fitRadius();
     }
   }
 
@@ -103,6 +143,11 @@ class _GuiaMapState extends State<GuiaMap> {
     _startReadinessTimer();
   }
 
+  void _handleMapError() {
+    _readinessTimer?.cancel();
+    if (mounted) setState(() => _mapError = true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final semanticsLabel = widget.onTap == null
@@ -113,10 +158,12 @@ class _GuiaMapState extends State<GuiaMap> {
     return Semantics(
       container: true,
       label: semanticsLabel,
-      value: widget.isApproximate
-          ? 'Ubicación aproximada'
-          : '${widget.point.latitude.toStringAsFixed(4)}, '
-              '${widget.point.longitude.toStringAsFixed(4)}',
+      value: widget.radiusMeters != null
+          ? 'Radio de búsqueda: ${(widget.radiusMeters! / 1000).round()} kilómetros'
+          : widget.isApproximate
+              ? 'Ubicación aproximada'
+              : '${widget.point.latitude.toStringAsFixed(4)}, '
+                  '${widget.point.longitude.toStringAsFixed(4)}',
       child: Container(
         height: widget.height,
         width: double.infinity,
@@ -128,40 +175,96 @@ class _GuiaMapState extends State<GuiaMap> {
         child: Stack(
           children: [
             if (!_mapError)
-              GuiaGoogleMap(
-                key: ValueKey('${widget.mapKey ?? 'guia-map'}-$_mapRevision'),
-                initialCenter: widget.point,
-                initialZoom: widget.isApproximate ? 12 : 15,
-                onMapCreated: _handleMapCreated,
-                onTap: widget.onTap,
-                padding: widget.mapPadding,
-                markers: widget.isApproximate || !widget.interactive
-                    ? const <google.Marker>{}
-                    : {
-                        google.Marker(
-                          markerId: const google.MarkerId('selected-location'),
-                          position: target,
-                          icon: google.BitmapDescriptor.defaultMarkerWithHue(
-                            google.BitmapDescriptor.hueOrange,
+              LayoutBuilder(builder: (context, constraints) {
+                _mapSize = constraints.biggest;
+                if (widget.radiusMeters != null) {
+                  _radiusZoom ??= _zoomForRadius();
+                }
+                return GuiaGoogleMap(
+                  key: ValueKey('${widget.mapKey ?? 'guia-map'}-$_mapRevision'),
+                  initialCenter: widget.point,
+                  initialZoom: widget.radiusMeters != null
+                      ? _radiusZoom!
+                      : widget.isApproximate
+                          ? 12
+                          : 15,
+                  circles: widget.radiusMeters == null
+                      ? const <google.Circle>{}
+                      : {
+                          google.Circle(
+                            circleId: const google.CircleId('search-radius'),
+                            center: target,
+                            radius: widget.radiusMeters!,
+                            fillColor:
+                                AppColors.primary.withValues(alpha: 0.18),
+                            strokeColor: AppColors.primary,
+                            strokeWidth: 2,
+                            consumeTapEvents: false,
                           ),
-                        ),
-                      },
-                interactive: widget.interactive,
-              )
+                        },
+                  onMapCreated: _handleMapCreated,
+                  onMapError: _handleMapError,
+                  onTap: widget.onTap,
+                  padding: widget.mapPadding,
+                  markers: widget.isApproximate || !widget.interactive
+                      ? const <google.Marker>{}
+                      : {
+                          google.Marker(
+                            markerId:
+                                const google.MarkerId('selected-location'),
+                            position: target,
+                            icon: google.BitmapDescriptor.defaultMarkerWithHue(
+                              google.BitmapDescriptor.hueOrange,
+                            ),
+                          ),
+                        },
+                  interactive: widget.interactive,
+                );
+              })
             else
-              _MapErrorState(onRetry: _retryMap),
+              Padding(
+                padding: widget.mapPadding,
+                child: _MapErrorState(onRetry: _retryMap),
+              ),
             if (!_mapError && !widget.isApproximate && !widget.interactive)
-              const Positioned.fill(
+              Positioned.fill(
                 child: IgnorePointer(
-                  child: Center(child: _BrandedMapMarker()),
+                  child: Padding(
+                    padding: widget.mapPadding,
+                    child: const Center(child: _BrandedMapMarker()),
+                  ),
                 ),
               ),
             if (!_mapError && !_isReady)
-              const ColoredBox(
-                color: AppColors.grey100,
-                child: Center(
-                  child: CircularProgressIndicator(color: AppColors.primary),
+              Padding(
+                padding: widget.mapPadding,
+                child: const ColoredBox(
+                  color: AppColors.grey100,
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  ),
                 ),
+              ),
+            if (!_mapError && _isReady && widget.radiusMeters != null)
+              Positioned(
+                top: 12,
+                right: 12,
+                child: PointerInterceptor(
+                    intercepting: kIsWeb,
+                    child: TextButton.icon(
+                      key: const Key('fit-search-radius'),
+                      onPressed: _fitRadius,
+                      icon: const AppLineIcon(AppIcons.map,
+                          size: AppIconSize.action),
+                      label: Text('Ver área', style: AppTypography.bodySm),
+                      style: TextButton.styleFrom(
+                        backgroundColor: AppColors.surface,
+                        foregroundColor: AppColors.textPrimary,
+                        minimumSize: const Size(48, 48),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                      ),
+                    )),
               ),
             if (!_mapError && _isReady && widget.showCoordinateLabel)
               Positioned(
@@ -258,12 +361,13 @@ class _MapErrorState extends StatelessWidget {
           liveRegion: true,
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: Column(
+            child: SingleChildScrollView(
+                child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.map_outlined,
-                  size: 32,
+                const AppLineIcon(
+                  AppIcons.map,
+                  size: AppIconSize.feature,
                   color: AppColors.errorInk,
                 ),
                 const SizedBox(height: 8),
@@ -280,13 +384,15 @@ class _MapErrorState extends StatelessWidget {
                 TextButton(
                   onPressed: onRetry,
                   style: TextButton.styleFrom(
-                    foregroundColor: AppColors.primaryInk,
+                    foregroundColor: AppColors.textPrimary,
                     minimumSize: const Size(48, 48),
                   ),
-                  child: const Text('Reintentar'),
+                  child: Text('Reintentar',
+                      style: AppTypography.bodySm
+                          .copyWith(color: AppColors.textPrimary)),
                 ),
               ],
-            ),
+            )),
           ),
         ),
       ),

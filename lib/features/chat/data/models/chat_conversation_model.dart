@@ -12,6 +12,7 @@ class ChatConversationModel extends ChatConversation {
     super.lastMessageIsFromMe,
     required super.unreadCount,
     required super.lastMessageAt,
+    super.createdAt,
     super.offerId,
     super.offerStatus,
     super.searchMatchId,
@@ -99,9 +100,9 @@ class ChatConversationModel extends ChatConversation {
               : null,
       unreadCount: parseInt(json['unreadCount']) ?? 0,
       lastMessageAt: json['lastMessageAt'] != null
-          ? DateTime.tryParse(json['lastMessageAt'].toString()) ??
-              DateTime.now()
-          : DateTime.now(),
+          ? DateTime.tryParse(json['lastMessageAt'].toString())
+          : null,
+      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? ''),
       offerId: json['offerId'] as String?,
       offerStatus: json['offerStatus'] as String?,
       searchMatchId: json['searchMatchId'] as String?,

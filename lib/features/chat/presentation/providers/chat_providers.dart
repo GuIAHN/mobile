@@ -199,7 +199,7 @@ final conversationRealtimeUpdateProvider =
 
 typedef LatestMessagePreviewKey = ({
   String conversationId,
-  DateTime lastMessageAt,
+  DateTime? lastMessageAt,
   String lastMessage,
 });
 
@@ -319,15 +319,19 @@ ChatConversation applyRealtimeConversationUpdate(
 }) {
   if (update == null) return conversation;
 
+  final lastMessageAt = conversation.lastMessageAt;
+
   final freshMessages = update.messages
       .where(
-        (message) => message.createdAt.isAfter(conversation.lastMessageAt),
+        (message) =>
+            lastMessageAt == null || message.createdAt.isAfter(lastMessageAt),
       )
       .toList();
   if (freshMessages.isEmpty) {
     final latestKnown = update.messages.isEmpty ? null : update.messages.last;
     if (latestKnown == null ||
-        latestKnown.createdAt.isBefore(conversation.lastMessageAt) ||
+        (lastMessageAt != null &&
+            latestKnown.createdAt.isBefore(lastMessageAt)) ||
         latestKnown.content != conversation.lastMessage) {
       return conversation;
     }
@@ -369,8 +373,9 @@ ChatConversation applyLatestMessageAuthorship(
   final sameConversation =
       latestMessage.conversationId == conversation.realtimeConversationId;
   final sameContent = latestMessage.content == conversation.lastMessage;
-  final sameTimestamp =
-      latestMessage.createdAt.isAtSameMomentAs(conversation.lastMessageAt);
+  final lastMessageAt = conversation.lastMessageAt;
+  final sameTimestamp = lastMessageAt != null &&
+      latestMessage.createdAt.isAtSameMomentAs(lastMessageAt);
   if (!sameConversation || !sameContent || !sameTimestamp) {
     return conversation;
   }
@@ -667,7 +672,7 @@ final paginatedConversationsProvider = AsyncNotifierProvider.autoDispose.family<
                 rawCount: raw.length);
           },
           idOf: (conversation) => conversation.id,
-          compare: (a, b) => b.lastMessageAt.compareTo(a.lastMessageAt),
+          compare: ChatConversation.compareRecent,
         ),
     dependencies: [
       profileGenerationProvider,

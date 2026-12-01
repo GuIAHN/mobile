@@ -27,6 +27,8 @@ import '../../../../../shared/vehicles/presentation/widgets/vehicle_selection_mo
 import '../../../../../shared/widgets/vehicle_type_illustration.dart';
 import '../../../../../shared/catalog/domain/entities/category.dart';
 import '../../providers/home_providers.dart';
+import '../../../domain/entities/search_request_radius.dart';
+import '../request_search_area.dart';
 import '../form_parts/form_part_type_selector.dart';
 import 'category_subcategory_selector_sheet.dart';
 import 'request_location_seed.dart';
@@ -242,6 +244,8 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
 
   final _detailsController = TextEditingController();
   final _quantityController = TextEditingController(text: '1');
+  final _radiusController =
+      TextEditingController(text: '${SearchRequestRadius.defaultKm}');
   late final RequestPhotosController _photos;
   RequestLocationSelection? _requestLocation;
   bool _isLocatingRequest = false;
@@ -258,6 +262,9 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
     _quantityController.addListener(() {
       if (mounted) setState(() => _isDirty = true);
     });
+    _radiusController.addListener(() {
+      if (mounted) setState(() => _isDirty = true);
+    });
     _selectedVehicle = widget.initialVehicle;
     _temporaryModelId = widget.initialModelId;
   }
@@ -269,6 +276,7 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
     _pageController.dispose();
     _detailsController.dispose();
     _quantityController.dispose();
+    _radiusController.dispose();
     super.dispose();
   }
 
@@ -509,6 +517,7 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
         details.isEmpty ||
         !_photos.ready ||
         RequestQuantityField.value(_quantityController.text) == null ||
+        SearchRequestRadius.parse(_radiusController.text) == null ||
         requestLocation == null) {
       return;
     }
@@ -555,6 +564,7 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
             partType: partType,
             photoUrls: _photos.urls,
             quantity: RequestQuantityField.value(_quantityController.text)!,
+            radioKm: SearchRequestRadius.parse(_radiusController.text)!,
             lat: requestLocation.latitude,
             lon: requestLocation.longitude,
           );
@@ -722,6 +732,7 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
         return _resolveEffectiveRequestLocation().selection != null &&
             _detailsController.text.trim().isNotEmpty &&
             _photos.ready &&
+            SearchRequestRadius.parse(_radiusController.text) != null &&
             RequestQuantityField.value(_quantityController.text) != null;
     }
   }
@@ -834,6 +845,7 @@ class _SparePartWizardPageState extends ConsumerState<SparePartWizardPage> {
           selectedPartType: _selectedPartType,
           detailsController: _detailsController,
           quantityController: _quantityController,
+          radiusController: _radiusController,
           photosController: _photos,
           requestLocation: effectiveLocation,
           isLocatingLocation: _isLocatingRequest,

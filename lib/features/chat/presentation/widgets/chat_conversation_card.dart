@@ -45,6 +45,7 @@ class RealtimeChatConversationCard extends ConsumerWidget {
     final conversationId = conversation.conversationId;
     if (conversationId != null &&
         currentUserId.isNotEmpty &&
+        resolved.lastMessageAt != null &&
         resolved.lastMessageIsFromMe == null &&
         resolved.lastMessage.trim().isNotEmpty) {
       final latestMessage = ref

@@ -400,8 +400,9 @@ void main() {
     );
 
     expect(result.single.lastMessage, 'Vista previa heredada');
+    expect(result.single.lastMessageAt, isNull);
     expect(
-      result.single.lastMessageAt,
+      result.single.activityAt,
       DateTime.parse('2026-08-20T12:00:00.000Z'),
     );
   });

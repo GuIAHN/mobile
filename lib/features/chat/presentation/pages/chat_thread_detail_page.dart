@@ -20,6 +20,7 @@ import '../../../../core/router/route_names.dart';
 import '../providers/chat_providers.dart';
 import '../widgets/chat_conversation_card.dart';
 import '../../domain/entities/chat_thread.dart';
+import '../../domain/entities/chat_conversation.dart';
 import '../../../../core/session/main_navigation_state.dart';
 import '../../../../shared/widgets/skeleton_loader.dart';
 import '../../../../shared/widgets/staggered_entrance.dart';
@@ -335,7 +336,7 @@ class _ChatThreadDetailPageState extends ConsumerState<ChatThreadDetailPage> {
                       sortedConversations.sort((a, b) {
                         switch (_currentSort) {
                           case _SortOption.recent:
-                            return b.lastMessageAt.compareTo(a.lastMessageAt);
+                            return ChatConversation.compareRecent(a, b);
                           case _SortOption.priceAsc:
                             if (!a.hasQuote && !b.hasQuote) return 0;
                             if (!a.hasQuote) return 1;

@@ -33,6 +33,20 @@ flutter run -d 00008130-0000454C3E41001C \
 en los ajustes de red. Reinicia la ejecución completa al cambiar
 `API_BASE_URL`; hot reload no actualiza los valores de `--dart-define`.
 
+## Mapas en desarrollo web
+
+La versión web carga la API de Google Maps antes de crear cualquier mapa.
+Usa una clave con **Maps JavaScript API** habilitada y restricciones HTTP para
+los dominios permitidos (incluido `localhost` durante desarrollo):
+
+```bash
+flutter run -d chrome --dart-define=GOOGLE_MAPS_WEB_API_KEY=YOUR_WEB_API_KEY
+```
+
+La clave de iOS o Android no se reutiliza automáticamente. Si falta la clave o
+falla la carga, el mapa muestra una opción de reintento y el radio sigue editable.
+Los cambios de `--dart-define` requieren reiniciar la ejecución completa.
+
 ## Android release
 
 Release builds default to the production environment so they never point to

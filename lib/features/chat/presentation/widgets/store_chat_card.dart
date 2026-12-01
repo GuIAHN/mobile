@@ -41,6 +41,7 @@ class RealtimeStoreChatCard extends ConsumerWidget {
       currentUserId: currentUserId,
     );
     if (currentUserId.isNotEmpty &&
+        resolved.lastMessageAt != null &&
         resolved.lastMessageIsFromMe == null &&
         resolved.lastMessage.trim().isNotEmpty) {
       final latestMessage = ref
@@ -111,7 +112,9 @@ class StoreChatCard extends StatelessWidget {
     final participantAvatarUrl = consumerPerspective
         ? conv.participantAvatarUrl
         : BuyerIdentity.avatarUrl(conv.participantAvatarUrl, conv.offerStatus);
-    final timeStr = Formatters.relativeDate(conv.lastMessageAt);
+    final lastMessageAt = conv.lastMessageAt;
+    final timeStr =
+        lastMessageAt == null ? '' : Formatters.relativeDate(lastMessageAt);
     final status = _resolveStatus(conv);
     final hasUnread = conv.unreadCount > 0;
     final usesLargeText = MediaQuery.textScalerOf(context).scale(14) > 19;

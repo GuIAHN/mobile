@@ -366,6 +366,7 @@ class _RequestLocationPickerDialogState
       initialCenter: center,
       initialZoom: _draft == null ? 12 : 15,
       onMapCreated: _handleMapCreated,
+      onMapError: _handleMapError,
       onCameraMoveStarted: _onCameraMoveStarted,
       onCameraMove: _onCameraMove,
       onCameraIdle: _onCameraIdle,

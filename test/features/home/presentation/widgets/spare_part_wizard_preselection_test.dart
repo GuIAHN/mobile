@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:guiautomotriz_mobile/core/error/failures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -198,107 +199,148 @@ void main() {
     expect(find.text('Otro'), findsNothing);
   });
 
-  testWidgets('final confirmation keeps the root path for a catch-all request',
-      (tester) async {
-    const user = User(
-      id: 'workshop-requester-1',
-      email: 'requester@example.com',
-      name: 'Requester',
-      role: UserRole.workshop,
-      latitude: 10.4806,
-      longitude: -66.9036,
-    );
-    const tree = <CategoryNode>[
-      CategoryNode(
-        id: 'frenos',
-        name: 'Frenos',
-        children: [
-          CategoryNode(
-            id: 'frenos-otro',
-            name: 'Otro',
-            parentId: 'frenos',
-            isCatchAll: true,
-          ),
-        ],
-      ),
-    ];
-    final authNotifier = _TestAuthNotifier(
-      const AuthState(status: AuthStatus.authenticated, user: user),
-    );
-    final searchRepository = _MockSearchRepository();
-    when(
-      () => searchRepository.createSearchRequest(
-        userCarId: 'car-1',
-        subcategoryId: 'frenos-otro',
-        details: 'Necesito identificar la pieza',
-        fotoUrl: null,
-        quantity: 1,
-        photoUrls: const [],
-        partType: PartType.original,
-        lat: 10.4806,
-        lon: -66.9036,
-      ),
-    ).thenAnswer((_) async => const Right({'id': 'request-1'}));
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authProvider.overrideWith((ref) => authNotifier),
-          userCarsProvider.overrideWith((ref) async => [fixtureCar]),
-          categoryTreeProvider.overrideWith((ref) async => tree),
-          searchRepositoryProvider.overrideWithValue(searchRepository),
-        ],
-        child: const MaterialApp(
-          home: SparePartWizardPage(initialVehicle: fixtureCar),
+  for (final radius in [5, 2000]) {
+    testWidgets('publishes a catch-all request with a $radius km radius',
+        (tester) async {
+      const user = User(
+        id: 'workshop-requester-1',
+        email: 'requester@example.com',
+        name: 'Requester',
+        role: UserRole.workshop,
+        latitude: 10.4806,
+        longitude: -66.9036,
+      );
+      const tree = <CategoryNode>[
+        CategoryNode(
+          id: 'frenos',
+          name: 'Frenos',
+          children: [
+            CategoryNode(
+              id: 'frenos-otro',
+              name: 'Otro',
+              parentId: 'frenos',
+              isCatchAll: true,
+            ),
+          ],
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump();
+      ];
+      final authNotifier = _TestAuthNotifier(
+        const AuthState(status: AuthStatus.authenticated, user: user),
+      );
+      final searchRepository = _MockSearchRepository();
+      var attempts = 0;
+      when(
+        () => searchRepository.createSearchRequest(
+          userCarId: 'car-1',
+          subcategoryId: 'frenos-otro',
+          details: 'Necesito identificar la pieza',
+          fotoUrl: null,
+          quantity: 1,
+          radioKm: radius,
+          photoUrls: const [],
+          partType: PartType.original,
+          lat: 10.4806,
+          lon: -66.9036,
+        ),
+      ).thenAnswer((_) async {
+        attempts++;
+        if (radius == 5 && attempts == 1) {
+          return const Left(ServerFailure(message: 'Intenta de nuevo'));
+        }
+        return const Right({'id': 'request-1'});
+      });
 
-    await tester.tap(find.text('Continuar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Selecciona categoría y subcategoría'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('category-root-frenos')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('No encuentro la pieza en Frenos'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('OEM'));
-    await tester.tap(find.text('OEM'));
-    await tester.pump();
-    await tester.ensureVisible(find.text('Continuar'));
-    await tester.tap(find.text('Continuar'));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authProvider.overrideWith((ref) => authNotifier),
+            userCarsProvider.overrideWith((ref) async => [fixtureCar]),
+            categoryTreeProvider.overrideWith((ref) async => tree),
+            searchRepositoryProvider.overrideWithValue(searchRepository),
+          ],
+          child: const MaterialApp(
+            home: SparePartWizardPage(initialVehicle: fixtureCar),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
 
-    await tester.enterText(
-      find.byKey(const Key('request-details')),
-      'Necesito identificar la pieza',
-    );
-    await tester.pump();
-    await tester.tap(find.text('Enviar solicitud'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Selecciona categoría y subcategoría'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('category-root-frenos')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('No encuentro la pieza en Frenos'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('OEM'));
+      await tester.tap(find.text('OEM'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Continuar'));
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Solicitud enviada'), findsOneWidget);
-    expect(
-      find.text('Audi 4000 · Frenos › No sé cuál exactamente'),
-      findsOneWidget,
-    );
-    expect(find.text('Otro'), findsNothing);
-    verify(
-      () => searchRepository.createSearchRequest(
-        userCarId: 'car-1',
-        subcategoryId: 'frenos-otro',
-        details: 'Necesito identificar la pieza',
-        fotoUrl: null,
-        quantity: 1,
-        photoUrls: const [],
-        partType: PartType.original,
-        lat: 10.4806,
-        lon: -66.9036,
-      ),
-    ).called(1);
-  });
+      final radiusField = find.byKey(const Key('request-radius'));
+      expect(
+          tester.widget<TextFormField>(radiusField).controller!.text, '2000');
+      if (radius != 2000) {
+        await tester.ensureVisible(radiusField);
+        await tester.enterText(radiusField, '$radius');
+        await tester.ensureVisible(find.text('Editar'));
+        await tester.tap(find.text('Editar'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Continuar'));
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextFormField>(radiusField).controller!.text,
+            '$radius');
+      }
+
+      await tester.enterText(
+        find.byKey(const Key('request-details')),
+        'Necesito identificar la pieza',
+      );
+      await tester.ensureVisible(radiusField);
+      await tester.enterText(radiusField, '4');
+      await tester.pump();
+      expect(
+          tester
+              .widget<ElevatedButton>(
+                  find.widgetWithText(ElevatedButton, 'Enviar solicitud'))
+              .onPressed,
+          isNull);
+      await tester.enterText(radiusField, '$radius');
+      await tester.pump();
+      await tester.tap(find.text('Enviar solicitud'));
+      await tester.pumpAndSettle();
+      if (radius == 5) {
+        expect(tester.widget<TextFormField>(radiusField).controller!.text, '5');
+        await tester.tap(find.text('Reintentar envío'));
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text('Solicitud enviada'), findsOneWidget);
+      expect(
+        find.text('Audi 4000 · Frenos › No sé cuál exactamente'),
+        findsOneWidget,
+      );
+      expect(find.text('Otro'), findsNothing);
+      verify(
+        () => searchRepository.createSearchRequest(
+          userCarId: 'car-1',
+          subcategoryId: 'frenos-otro',
+          details: 'Necesito identificar la pieza',
+          fotoUrl: null,
+          quantity: 1,
+          radioKm: radius,
+          photoUrls: const [],
+          partType: PartType.original,
+          lat: 10.4806,
+          lon: -66.9036,
+        ),
+      ).called(radius == 5 ? 2 : 1);
+    });
+  }
 
   testWidgets('reports the visible vehicle position while swiping the garage',
       (tester) async {
