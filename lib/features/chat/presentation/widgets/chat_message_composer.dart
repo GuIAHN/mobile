@@ -82,6 +82,7 @@ class ChatMessageComposer extends StatelessWidget {
                     vertical: 16,
                   ),
                   hintText: 'Escribe un mensaje…',
+                  hintMaxLines: 1,
                   hintStyle: GoogleFonts.hankenGrotesk(
                     fontSize: 16,
                     fontWeight: FontWeight.w400,

@@ -11,7 +11,8 @@ class AdRepositoryImpl implements AdRepository {
   AdRepositoryImpl(this.remoteDataSource);
 
   @override
-  Future<Either<Failure, List<Ad>>> getFeed(double? lat, double? lng, {int limit = 5}) async {
+  Future<Either<Failure, List<Ad>>> getFeed(double? lat, double? lng,
+      {int limit = 5}) async {
     try {
       final ads = await remoteDataSource.getFeed(lat, lng, limit: limit);
       return Right(ads);
@@ -21,7 +22,8 @@ class AdRepositoryImpl implements AdRepository {
   }
 
   @override
-  Future<Either<Failure, void>> trackImpression(String id, double lat, double lng) async {
+  Future<Either<Failure, void>> trackImpression(
+      String id, double lat, double lng) async {
     try {
       await remoteDataSource.trackImpression(id, lat, lng);
       return const Right(null);
@@ -31,7 +33,8 @@ class AdRepositoryImpl implements AdRepository {
   }
 
   @override
-  Future<Either<Failure, void>> trackClick(String id, double lat, double lng) async {
+  Future<Either<Failure, void>> trackClick(
+      String id, double lat, double lng) async {
     try {
       await remoteDataSource.trackClick(id, lat, lng);
       return const Right(null);

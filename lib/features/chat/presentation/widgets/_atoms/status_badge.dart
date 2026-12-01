@@ -1,6 +1,7 @@
+import '../../../../../core/theme/offer_status_visuals.dart';
 import 'package:flutter/material.dart';
 import '../../../../../core/domain/enums/offer_status.dart';
-import 'card_tokens.dart';
+import '../../../../../shared/widgets/card_tokens.dart';
 
 /// Badge de estado — el **único relleno de énfasis** permitido en una card.
 ///

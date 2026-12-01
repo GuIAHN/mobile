@@ -1,3 +1,4 @@
+import '../../../../../core/theme/part_type_visuals.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../../core/domain/enums/part_type.dart';

@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+import '../../../../shared/widgets/paged_list_body.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_typography.dart';
 import '../providers/reviews_providers.dart';
 import '../widgets/review_card.dart';
 import '../widgets/write_review_bottom_sheet.dart';
@@ -12,36 +15,45 @@ import '../../../../shared/widgets/staggered_entrance.dart';
 
 class ProviderReviewsPage extends ConsumerWidget {
   final String targetId;
-  final String? conversationId;
+  final String? offerId;
+  final ReviewTargetProfile targetProfile;
   final bool isOwnProfile;
 
   const ProviderReviewsPage({
     super.key,
     required this.targetId,
-    this.conversationId,
+    this.offerId,
+    ReviewTargetProfile? targetProfile,
     this.isOwnProfile = false,
-  });
+  }) : targetProfile = targetProfile ??
+            (offerId == null
+                ? ReviewTargetProfile.mechanic
+                : ReviewTargetProfile.store);
 
   void _showWriteReviewBottomSheet(BuildContext context) {
-    if (conversationId == null) return;
+    if (offerId == null) return;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => WriteReviewBottomSheet(
         targetId: targetId,
-        conversationId: conversationId!,
+        targetProfile: targetProfile,
+        offerId: offerId!,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final reviewsAsync = ref.watch(reviewsProvider(targetId));
+    final reviewsAsync = ref
+        .watch(paginatedReviewsProvider(ReviewTarget(targetId, targetProfile)));
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        toolbarHeight:
+            MediaQuery.textScalerOf(context).scale(48).clamp(56, 144),
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
@@ -49,16 +61,27 @@ class ProviderReviewsPage extends ConsumerWidget {
               color: AppColors.textPrimary),
           onPressed: () => context.pop(),
         ),
-        title: Text(
-          isOwnProfile ? 'Reseñas recibidas' : 'Reseñas',
-          style: GoogleFonts.hankenGrotesk(
-            fontSize: 16.5,
-            fontWeight: FontWeight.w800,
-            color: AppColors.textPrimary,
-          ),
-        ),
+        title: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isOwnProfile ? 'Reseñas recibidas' : 'Reseñas',
+                style: GoogleFonts.hankenGrotesk(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Text(
+                  targetProfile == ReviewTargetProfile.store
+                      ? 'Tienda'
+                      : 'Taller / mecánico',
+                  key: const Key('reviews-target-profile'),
+                  style: AppTypography.meta),
+            ]),
       ),
-      floatingActionButton: conversationId != null
+      floatingActionButton: offerId != null
           ? FloatingActionButton.extended(
               onPressed: () => _showWriteReviewBottomSheet(context),
               backgroundColor: AppColors.primary,
@@ -76,58 +99,64 @@ class ProviderReviewsPage extends ConsumerWidget {
         loading: () => const LoadingIndicator(),
         error: (error, stack) => ErrorView(
           message: error.toString(),
-          onRetry: () => ref.invalidate(reviewsProvider(targetId)),
+          onRetry: () => ref.invalidate(
+              reviewsProvider(ReviewTarget(targetId, targetProfile))),
         ),
         data: (paginated) {
           final reviews = paginated.items;
 
-          if (reviews.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.star_outline_rounded,
-                      size: 64, color: AppColors.border),
-                  const SizedBox(height: 16),
-                  Text(
-                    isOwnProfile
-                        ? 'Aún no has recibido reseñas'
-                        : 'Aún no hay reseñas',
-                    style: GoogleFonts.hankenGrotesk(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
+          final empty = Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.star_outline_rounded,
+                    size: 64, color: AppColors.border),
+                const SizedBox(height: 16),
+                Text(
+                  isOwnProfile
+                      ? 'Aún no has recibido reseñas'
+                      : 'Aún no hay reseñas',
+                  style: GoogleFonts.hankenGrotesk(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    isOwnProfile
-                        ? 'Cuando un cliente te valore, aparecerá aquí.'
-                        : 'Este proveedor aún no tiene calificaciones.',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.hankenGrotesk(
-                      fontSize: 15,
-                      color: AppColors.textSecondary,
-                    ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  isOwnProfile
+                      ? 'Cuando un cliente te valore, aparecerá aquí.'
+                      : 'Este proveedor aún no tiene calificaciones.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.hankenGrotesk(
+                    fontSize: 15,
+                    color: AppColors.textSecondary,
                   ),
-                ],
-              ),
-            );
-          }
-
-          return RefreshIndicator(
-            onRefresh: () async => ref.invalidate(reviewsProvider(targetId)),
-            color: AppColors.primary,
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              itemCount: reviews.length,
-              itemBuilder: (context, index) {
-                return StaggeredEntrance(
-                  index: index,
-                  child: ReviewCard(review: reviews[index]),
-                );
-              },
+                ),
+              ],
             ),
+          );
+
+          return PagedListBody(
+            state: paginated,
+            empty: empty,
+            onLoadMore: () => ref
+                .read(paginatedReviewsProvider(
+                        ReviewTarget(targetId, targetProfile))
+                    .notifier)
+                .loadMore(),
+            onRefresh: () => ref.refresh(
+                reviewsProvider(ReviewTarget(targetId, targetProfile)).future),
+            padding: EdgeInsets.fromLTRB(
+                24, 16, 24, 16 + MediaQuery.paddingOf(context).bottom),
+            itemCount: reviews.length,
+            itemBuilder: (context, index) {
+              return StaggeredEntrance(
+                key: ValueKey('review-${reviews[index].id}'),
+                index: index,
+                child: ReviewCard(review: reviews[index]),
+              );
+            },
           );
         },
       ),

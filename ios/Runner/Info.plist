@@ -29,14 +29,26 @@
 				<string>Editor</string>
 				<key>CFBundleURLSchemes</key>
 				<array>
-					<string>com.googleusercontent.apps.1062705330448-6nego3r9aaijmelviu38b7f5g09lb4te</string>
+					<string>com.googleusercontent.apps.1062705330448-lagga83850e0ea1f2t3vvs278qecbddc</string>
 				</array>
 			</dict>
 		</array>
 		<key>CFBundleVersion</key>
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
+		<key>FacebookAdvertiserIDCollectionEnabled</key>
+		<false/>
+		<key>FacebookAppID</key>
+		<string>$(META_APP_ID)</string>
+		<key>FacebookAutoLogAppEventsEnabled</key>
+		<false/>
+		<key>FacebookClientToken</key>
+		<string>$(META_APP_CLIENT_TOKEN)</string>
+		<key>FBSDKAutoLogMetaDataEnabled</key>
+		<false/>
+		<key>FBSDKAutoLogProductImprovementEnabled</key>
+		<false/>
 		<key>GIDClientID</key>
-		<string>1062705330448-6nego3r9aaijmelviu38b7f5g09lb4te.apps.googleusercontent.com</string>
+		<string>1062705330448-lagga83850e0ea1f2t3vvs278qecbddc.apps.googleusercontent.com</string>
 		<key>GOOGLE_MAPS_API_KEY</key>
 		<string>$(GOOGLE_MAPS_API_KEY)</string>
 		<key>LSApplicationQueriesSchemes</key>
@@ -53,6 +65,8 @@
 		</dict>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
+		<key>META_APP_EVENTS_PROD</key>
+		<string>$(META_APP_EVENTS_PROD)</string>
 		<key>NSLocalNetworkUsageDescription</key>
 		<string>Necesitamos acceso a la red local para conectarnos al servidor de desarrollo.</string>
 		<key>NSBonjourServices</key>

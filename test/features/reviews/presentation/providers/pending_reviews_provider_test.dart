@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:guiautomotriz_mobile/core/error/failures.dart';
 import 'package:guiautomotriz_mobile/features/chat/domain/repositories/chat_repository.dart';
 import 'package:guiautomotriz_mobile/features/chat/presentation/providers/chat_providers.dart';
-import 'package:guiautomotriz_mobile/features/reviews/domain/entities/pending_review.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/pending_review.dart';
 import 'package:guiautomotriz_mobile/features/reviews/domain/repositories/reviews_repository.dart';
 import 'package:guiautomotriz_mobile/features/reviews/presentation/providers/reviews_providers.dart';
 import 'package:mocktail/mocktail.dart';

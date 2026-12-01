@@ -1,18 +1,26 @@
+import '../../../../shared/refresh/app_data_refresh.dart';
+import '../../../../shared/store_sellers/presentation/store_sellers_scope.dart';
+import '../widgets/offer_updated_notice.dart';
+import '../../../../core/theme/app_typography.dart';
 import 'package:flutter/material.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/utils/extensions.dart';
 import '../../../../core/error/failures.dart';
 import '../providers/chat_providers.dart';
+import '../../../../shared/utils/buyer_identity.dart';
 import '../widgets/chat_message_bubble.dart';
 import '../widgets/chat_message_composer.dart';
 import '../widgets/active_offer_header_card.dart';
+import '../widgets/chat_purchase_actions.dart';
 import '../widgets/confirm_purchase_dialog.dart';
+import '../widgets/purchase_price_changed_dialog.dart';
 import '../widgets/cancel_purchase_dialog.dart';
 import '../widgets/non_delivery_dialog.dart';
 import '../../domain/entities/chat_conversation.dart';
@@ -24,15 +32,18 @@ import '../../../../core/providers/current_user_provider.dart';
 import '../../../../core/domain/enums/user_role.dart';
 import '../../../../core/services/socket_service.dart';
 import '../../../../shared/widgets/skeleton_loader.dart';
-import '../../../reports/presentation/providers/reports_provider.dart';
 import '../../../../shared/utils/subcategory_presentation.dart';
 
 class ChatConversationPage extends ConsumerStatefulWidget {
   final String conversationId;
+  final bool reviewOfferUpdate;
+  final List<String> updatedFields;
 
   const ChatConversationPage({
     super.key,
     required this.conversationId,
+    this.reviewOfferUpdate = false,
+    this.updatedFields = const [],
   });
 
   @override
@@ -47,17 +58,147 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
   bool _canSend = false;
   bool _isSending = false;
   bool _isQuoting = false;
+  bool _quoteEditorOpen = false;
+  bool _checkedRequestChangeOnEntry = false;
   RequestUnavailableFailure? _unavailableFailure;
   bool _isDeclining = false;
   bool _declinedLocally = false;
   bool _isCancelling = false;
   bool _isDelivering = false;
+  bool _isBuying = false;
+  bool _mustRefreshOffer = false;
+  ChatConversation? _purchaseSnapshot;
+
+  void _notifyRequestChangeOnEntry(ChatConversation details,
+      {required bool isStore}) {
+    if (_checkedRequestChangeOnEntry) return;
+    _checkedRequestChangeOnEntry = true;
+    if (!details.hasFormalQuote || !details.requestChangedSinceQuote) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+      if (isStore) {
+        showDialog<void>(
+          context: context,
+          animationStyle: MediaQuery.disableAnimationsOf(context)
+              ? AnimationStyle.noAnimation
+              : null,
+          builder: (context) => AlertDialog(
+            key: const Key('request-changed-entry-notice'),
+            backgroundColor: AppColors.surface,
+            surfaceTintColor: Colors.transparent,
+            scrollable: true,
+            title: Text('Solicitud modificada', style: AppTypography.h1),
+            content: Text(
+                'El cliente modificó la solicitud del repuesto. Revisa los cambios para decidir si debes actualizar tu cotización.',
+                style: AppTypography.body),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                style: TextButton.styleFrom(
+                    foregroundColor: AppColors.textPrimary,
+                    textStyle: AppTypography.label,
+                    minimumSize: const Size(48, 48)),
+                child: const Text('Entendido'),
+              )
+            ],
+          ),
+        );
+      } else {
+        context.showSnackBar(
+          'Actualizaste la solicitud después de esta cotización. Revisa los detalles antes de comprar.',
+          clearQueue: false,
+          duration: const Duration(seconds: 6),
+        );
+      }
+    });
+  }
+
+  Future<void> _reviewChangedPrice() => showDialog<void>(
+      context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      builder: (_) => PurchasePriceChangedDialog(reloadOffer: () async {
+            final fresh = await ref.refresh(
+                chatConversationDetailsProvider(widget.conversationId).future);
+            if (fresh.purchaseTotal == null) {
+              throw StateError('Total de compra no disponible');
+            }
+            if (mounted) {
+              setState(() {
+                _mustRefreshOffer = false;
+                _purchaseSnapshot = null;
+              });
+            }
+            return fresh;
+          }));
+
+  Future<void> _buyOffer(ChatConversation details) async {
+    if (_isBuying) return;
+    final current =
+        ref.read(chatConversationDetailsProvider(widget.conversationId));
+    if ((widget.reviewOfferUpdate && current.isLoading) ||
+        (current.hasError && !_mustRefreshOffer)) {
+      return;
+    }
+    // Capture the amount before awaiting the dialog: realtime updates must
+    // never replace the total the buyer actually reviewed.
+    final expectedTotal = details.purchaseTotal;
+    if (details.offerId == null) return;
+    setState(() => _isBuying = true);
+    try {
+      if (_mustRefreshOffer) {
+        await _reviewChangedPrice();
+        return;
+      }
+      if (expectedTotal == null) return;
+      final confirmed =
+          await ConfirmPurchaseDialog.show(context, details: details);
+      if (confirmed != true || !mounted) return;
+      final result = await ref
+          .read(requestPurchaseControllerProvider.notifier)
+          .buy(
+              requestId: details.threadId,
+              offerId: details.offerId!,
+              expectedTotal: expectedTotal);
+      if (!mounted) return;
+      await result.fold<Future<void>>((failure) async {
+        if (failure is OfferPriceChangedFailure) {
+          setState(() {
+            _mustRefreshOffer = true;
+            _purchaseSnapshot = details;
+          });
+          await _reviewChangedPrice();
+        } else {
+          context.showSnackBar('Error: ${failure.message}', isError: true);
+        }
+      }, (_) async {
+        final updated = await ref
+            .read(getConversationDetailsUseCaseProvider)(widget.conversationId);
+        final fresh = updated.fold((_) => details, (value) => value);
+        if (!mounted) return;
+        await StoreContactSheet.show(context,
+            details: fresh, isPostPurchase: true);
+      });
+    } finally {
+      if (mounted) setState(() => _isBuying = false);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_loadOlderNearTop);
     _messageController.addListener(_handleTextChange);
     _messageFocusNode.addListener(_handleFocusChange);
+    if (widget.reviewOfferUpdate) {
+      Future.microtask(() {
+        if (mounted) {
+          ref.invalidate(
+              chatConversationDetailsProvider(widget.conversationId));
+        }
+      });
+    }
     // Mark as read in the background
     Future.microtask(() async {
       await ref.read(markAsReadUseCaseProvider).call(widget.conversationId);
@@ -88,14 +229,69 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
     super.dispose();
   }
 
+  void _loadOlderNearTop() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    final remaining = _unavailableFailure != null
+        ? position.extentBefore
+        : position.extentAfter;
+    final history = ref.read(messageHistoryProvider(widget.conversationId));
+    if (remaining < 600 &&
+        history.hasMore &&
+        !history.isLoading &&
+        history.error == null) {
+      ref
+          .read(chatMessagesProvider(widget.conversationId).notifier)
+          .loadOlder();
+    }
+  }
+
+  Widget _historyFooter(MessageHistoryState history) {
+    if (!history.hasMore && history.error == null) {
+      return const SizedBox.shrink();
+    }
+    return SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: history.isLoading
+              ? Center(
+                  child: Semantics(
+                      label: 'Cargando mensajes anteriores',
+                      child: const CircularProgressIndicator()))
+              : Center(
+                  child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(180, 48),
+                      foregroundColor: AppColors.textPrimary),
+                  onPressed: () {
+                    final notifier = ref.read(
+                        chatMessagesProvider(widget.conversationId).notifier);
+                    if (history.retryRefresh) {
+                      notifier.loadMessages();
+                    } else {
+                      notifier.loadOlder();
+                    }
+                  },
+                  child: Text(history.error != null
+                      ? 'Reintentar mensajes anteriores'
+                      : 'Mensajes anteriores'),
+                )),
+        ));
+  }
+
   void _scrollToBottom() {
     if (_scrollController.hasClients) {
       if (MediaQuery.disableAnimationsOf(context)) {
-        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+        _scrollController.jumpTo((_unavailableFailure != null
+            ? _scrollController.position.maxScrollExtent
+            : _scrollController.position.minScrollExtent));
         return;
       }
       _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
+        (_unavailableFailure != null
+            ? _scrollController.position.maxScrollExtent
+            : _scrollController.position.minScrollExtent),
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
       );
@@ -133,60 +329,73 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
     }
   }
 
-  Future<void> _quoteFromChat(
-      String offerId, String requestTitle, String requestId) async {
-    if (_isQuoting || _unavailableFailure != null) return;
-    final result = await QuoteInputDialog.show(context, requestTitle);
-    if (result == null || !mounted) return;
-
-    setState(() => _isQuoting = true);
+  Future<void> _quoteFromChat(String offerId, String requestTitle,
+      String requestId, int quantity) async {
+    if (_isQuoting || _quoteEditorOpen || _unavailableFailure != null) return;
+    final initial = ref
+        .read(chatConversationDetailsProvider(widget.conversationId))
+        .valueOrNull;
+    setState(() => _quoteEditorOpen = true);
     try {
-      final useCase = ref.read(quoteOfferUseCaseProvider);
-      final res = await useCase(
-        offerId: offerId,
-        price: result['price'] as double,
-        updateDeliveryCost: result['updateDeliveryCost'] as bool? ?? false,
-        deliveryCost: result['deliveryCost'] as double?,
-        brand: result['brand'] as String?,
-        photoPath: result['photoPath'] as String?,
-      );
-      res.fold(
-        (failure) {
-          if (mounted) {
-            if (failure is RequestUnavailableFailure) {
-              setState(() => _unavailableFailure = failure);
-              ref.invalidate(
-                  chatConversationDetailsProvider(widget.conversationId));
-              ref.invalidate(myConversationsProvider);
-              ref.invalidate(storeSalesRequestsProvider);
-              ref.invalidate(storeRequestsByStatusProvider);
-              ref.invalidate(requestDetailProvider(
-                  (requestId: requestId, role: UserRole.store)));
-              ref.invalidate(chatConversationsProvider(requestId));
-            } else {
-              context.showSnackBar('Error al cotizar: ${failure.message}',
-                  isError: true);
+      await QuoteInputDialog.show(context, requestTitle,
+          quantity: quantity, initialOffer: initial, onSubmit: (patch) async {
+        setState(() => _isQuoting = true);
+        try {
+          final result = await ref.read(quoteOfferUseCaseProvider)(
+              offerId: offerId,
+              unitPrice: patch['unitPrice'] as double?,
+              updateDeliveryCost: patch['updateDeliveryCost'] == true,
+              deliveryCost: patch['deliveryCost'] as double?,
+              brand: patch['brand'] as String?,
+              sparePhotoUrls: patch['sparePhotoUrls'] as List<String>?,
+              message: patch['message'] as String?);
+          if (!mounted) return const UnexpectedFailure();
+          return result.fold((failure) {
+            if (failure is RequestUnavailableFailure || failure.code == 409) {
+              if (failure is RequestUnavailableFailure) {
+                setState(() => _unavailableFailure = failure);
+              }
+              _refreshQuotedOffer(requestId);
             }
-          }
-        },
-        (_) {
-          ref.invalidate(
-              chatConversationDetailsProvider(widget.conversationId));
-          ref.invalidate(myConversationsProvider);
-          ref.invalidate(storeSalesRequestsProvider);
-          ref.invalidate(storeRequestsByStatusProvider);
-        },
-      );
+            return failure;
+          }, (_) {
+            _refreshQuotedOffer(requestId);
+            return null;
+          });
+        } finally {
+          if (mounted) setState(() => _isQuoting = false);
+        }
+      });
     } finally {
-      if (mounted) setState(() => _isQuoting = false);
+      if (mounted) {
+        setState(() {
+          _isQuoting = false;
+          _quoteEditorOpen = false;
+        });
+      }
     }
+  }
+
+  void _refreshQuotedOffer(String requestId) {
+    ref.invalidate(chatConversationDetailsProvider(widget.conversationId));
+    ref.invalidate(myConversationsProvider);
+    ref.invalidate(storeSalesRequestsProvider);
+    ref.invalidate(storeRequestsByStatusProvider);
+    ref.invalidate(
+        requestDetailProvider((requestId: requestId, role: UserRole.store)));
+    ref.invalidate(chatConversationsProvider(requestId));
   }
 
   Future<void> _cancelPurchase(
     ChatConversation details, {
     required bool isStore,
   }) async {
-    if (_isCancelling || details.offerId == null) return;
+    if (_isCancelling ||
+        _isDelivering ||
+        details.offerId == null ||
+        details.offerStatus != 'BOUGHT') {
+      return;
+    }
 
     if (isStore) {
       final selection = await NonDeliveryDialog.show(context);
@@ -238,11 +447,15 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
     ref.invalidate(consumerRequestsProvider);
     ref.invalidate(storeSalesRequestsProvider);
     ref.invalidate(storeRequestsByStatusProvider);
-    ref.invalidate(storeDashboardProvider);
+    ref.invalidate(requestDetailProvider);
+    ref.invalidate(chatConversationsProvider);
+    ref
+        .read(appDataRefreshProvider.notifier)
+        .refresh({AppDataArea.salesMetrics});
   }
 
   Future<void> _deliverOffer(ChatConversation details) async {
-    if (_isDelivering || details.offerId == null) return;
+    if (_isDelivering || _isCancelling || details.offerId == null) return;
 
     setState(() => _isDelivering = true);
     try {
@@ -266,7 +479,9 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
           ref.invalidate(myConversationsProvider);
           ref.invalidate(storeSalesRequestsProvider);
           ref.invalidate(storeRequestsByStatusProvider);
-          ref.invalidate(storeDashboardProvider);
+          ref
+              .read(appDataRefreshProvider.notifier)
+              .refresh({AppDataArea.salesMetrics});
         },
       );
     } finally {
@@ -306,7 +521,9 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
       ref.invalidate(myConversationsProvider);
       ref.invalidate(storeSalesRequestsProvider);
       ref.invalidate(storeRequestsByStatusProvider);
-      ref.invalidate(storeDashboardProvider);
+      ref
+          .read(appDataRefreshProvider.notifier)
+          .refresh({AppDataArea.salesMetrics});
       await ref
           .read(chatMessagesProvider(widget.conversationId).notifier)
           .loadMessages();
@@ -322,21 +539,136 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
   Widget build(BuildContext context) {
     final messagesAsync =
         ref.watch(chatMessagesProvider(widget.conversationId));
+    final history = ref.watch(messageHistoryProvider(widget.conversationId));
     final currentRole = ref.watch(currentRoleProvider);
     final isStore = currentRole == UserRole.store;
 
     // Scroll to bottom when data initially loads or updates
     ref.listen(chatMessagesProvider(widget.conversationId), (prev, next) {
-      if (next.hasValue) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+      final oldMessages = prev?.valueOrNull;
+      final newMessages = next.valueOrNull;
+      if (newMessages != null &&
+          newMessages.isNotEmpty &&
+          (oldMessages == null ||
+              oldMessages.isEmpty ||
+              oldMessages.first.id != newMessages.first.id)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _scrollToBottom();
+        });
       }
     });
 
     final detailsAsync =
         ref.watch(chatConversationDetailsProvider(widget.conversationId));
+    final details = detailsAsync.valueOrNull;
+    final RequestDetailKey? requestKey = isStore &&
+            details?.hasQuote == true &&
+            details!.threadId != 'DIRECT' &&
+            details.threadId != details.offerId
+        ? (requestId: details.threadId, role: currentRole)
+        : null;
+    final requestAsync = requestKey == null
+        ? null
+        : ref.watch(requestDetailProvider(requestKey));
+    final request = requestAsync?.valueOrNull;
+    final sellerHeader = isStore &&
+            details?.hasFormalQuote == false &&
+            details?.offerStatus == 'INQUIRY' &&
+            !detailsAsync.isLoading &&
+            !detailsAsync.hasError &&
+            request?.offerId != null &&
+            request!.canChangeSeller
+        ? StoreSellersScope.maybeOf(context)
+            ?.headerSeller
+            ?.call(request.offerId!, request.seller, true)
+        : null;
+
+    if (!detailsAsync.isLoading && !detailsAsync.hasError && details != null) {
+      _notifyRequestChangeOnEntry(details, isStore: isStore);
+    }
+    final canEditOffer = _unavailableFailure == null &&
+        isStore &&
+        !detailsAsync.isLoading &&
+        !detailsAsync.hasError &&
+        request != null &&
+        request.isEditableAt(DateTime.now()) &&
+        details?.offerId != null &&
+        details?.hasFormalQuote == true &&
+        const ['INQUIRY', 'SENT', 'ACCEPTED'].contains(details?.offerStatus) &&
+        (request.canEditQuote ??
+            const ['INQUIRY', 'SENT'].contains(details?.offerStatus));
+    final requestPhotos = request?.photoUrls.isNotEmpty == true
+        ? request!.photoUrls
+        : [if (request?.coverPhotoUrl != null) request!.coverPhotoUrl!];
+    final participantName = isStore
+        ? BuyerIdentity.displayName(
+            details?.participantName, details?.offerStatus)
+        : details?.participantName;
+    final hideBuyerIdentity =
+        isStore && !BuyerIdentity.isRevealed(details?.offerStatus);
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        toolbarHeight: kToolbarHeight +
+            (MediaQuery.textScalerOf(context).scale(14) - 14)
+                    .clamp(0, double.infinity) *
+                3,
+        actions: [
+          if (_unavailableFailure == null &&
+              !detailsAsync.isLoading &&
+              !detailsAsync.hasError &&
+              details?.offerId != null &&
+              details?.offerStatus == 'BOUGHT')
+            ChatPurchaseActions(
+              isStore: isStore,
+              isCancelling: _isCancelling,
+              isDelivering: _isDelivering,
+              onCancel: () {
+                final current = ref.read(
+                    chatConversationDetailsProvider(widget.conversationId));
+                if (!current.isLoading &&
+                    !current.hasError &&
+                    current.valueOrNull?.offerStatus == 'BOUGHT') {
+                  _cancelPurchase(current.requireValue, isStore: isStore);
+                }
+              },
+            ),
+          if (sellerHeader != null)
+            ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * .46),
+                child: sellerHeader),
+          if (canEditOffer)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * .32),
+                child: TextButton(
+                  key: const Key('edit-offer-button'),
+                  onPressed: _isQuoting ||
+                          _quoteEditorOpen ||
+                          _isCancelling ||
+                          _isDeclining
+                      ? null
+                      : () => _quoteFromChat(
+                          details!.offerId!,
+                          details.subcategoryName ?? 'Repuesto',
+                          details.threadId,
+                          details.quantity),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.textPrimary,
+                    textStyle: AppTypography.label,
+                    minimumSize: const Size(48, 48),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  ),
+                  child:
+                      const Text('Editar oferta', textAlign: TextAlign.center),
+                ),
+              ),
+            ),
+        ],
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
@@ -350,19 +682,24 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
           error: (_, __) => const Text('Chat'),
           data: (details) {
             final hideStoreIdentity = !isStore && !details.revealsStoreIdentity;
-            final avatarUrl =
-                hideStoreIdentity ? null : details.participantAvatarUrl;
+            final avatarUrl = hideStoreIdentity || hideBuyerIdentity
+                ? null
+                : details.participantAvatarUrl;
             return Row(
               children: [
                 Semantics(
                   image: true,
                   label: hideStoreIdentity
                       ? 'Perfil genérico de la tienda'
-                      : 'Foto de perfil de ${details.participantName}',
+                      : hideBuyerIdentity
+                          ? 'Perfil de $participantName'
+                          : 'Foto de perfil de $participantName',
                   child: Container(
                     key: hideStoreIdentity
                         ? const Key('generic-store-avatar')
-                        : const Key('participant-avatar'),
+                        : hideBuyerIdentity
+                            ? const Key('generic-buyer-avatar')
+                            : const Key('participant-avatar'),
                     width: 40,
                     height: 40,
                     clipBehavior: Clip.antiAlias,
@@ -395,7 +732,7 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        details.participantName,
+                        participantName ?? 'Usuario',
                         style: GoogleFonts.hankenGrotesk(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
@@ -406,7 +743,9 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
                       ),
                       const SizedBox(height: 1),
                       Text(
-                        isStore ? 'Comprador' : 'Tienda',
+                        isStore ? 'Solicitud' : 'Tienda',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.hankenGrotesk(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
@@ -424,309 +763,411 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
       body: SafeArea(
         child: Column(
           children: [
-            // ── Acciones de consulta (tienda, oferta en INQUIRY) ─────────────
-            // En una sola fila para conservar el espacio vertical del chat.
-            // Se mantiene lejos del compositor para evitar toques accidentales.
-            if (isStore &&
-                detailsAsync.valueOrNull?.isInquiry == true &&
-                detailsAsync.valueOrNull?.offerId != null &&
-                detailsAsync.valueOrNull?.declinedAt == null &&
-                !_declinedLocally &&
-                _unavailableFailure == null)
-              Container(
-                key: const Key('inquiry-actions-bar'),
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                color: Colors.white,
-                child: Row(
-                  children: [
-                    if (detailsAsync.valueOrNull!.searchMatchId != null)
-                      Expanded(
-                        child: SizedBox(
-                          height: 48,
-                          child: OutlinedButton.icon(
-                            key: const Key('decline-inquiry-button'),
-                            onPressed: _isQuoting || _isDeclining
-                                ? null
-                                : () => _declineFromChat(
-                                      detailsAsync.valueOrNull!,
-                                    ),
-                            icon: _isDeclining
-                                ? const SizedBox.square(
-                                    dimension: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  )
-                                : AppLineIcon(
-                                    AppIcons.declined,
-                                    size: AppIconSize.inline,
-                                    color: _isQuoting
-                                        ? AppColors.textDisabled
-                                        : AppColors.textSecondary,
-                                  ),
-                            label: Text(
-                              _isDeclining ? 'Declinando…' : 'Declinar',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.hankenGrotesk(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.textSecondary,
-                              disabledForegroundColor: AppColors.textDisabled,
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 8),
-                              side: const BorderSide(
-                                color: AppColors.border,
-                                width: 1.5,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(32),
-                              ),
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      const Spacer(),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: SizedBox(
-                        height: 48,
-                        child: OutlinedButton.icon(
-                          key: const Key('quote-inquiry-button'),
-                          onPressed: _isQuoting || _isDeclining
-                              ? null
-                              : () => _quoteFromChat(
-                                    detailsAsync.valueOrNull!.offerId!,
-                                    presentSubcategoryPath(
-                                      categoryName: detailsAsync
-                                          .valueOrNull!.categoryName,
-                                      subcategoryName: detailsAsync
-                                          .valueOrNull!.subcategoryName,
-                                      isCatchAll: detailsAsync
-                                          .valueOrNull!.subcategoryIsCatchAll,
-                                      audience:
-                                          SubcategoryPresentationAudience.store,
-                                      fallback: 'la solicitud',
-                                    ),
-                                    detailsAsync.valueOrNull!.threadId,
-                                  ),
-                          icon: _isQuoting
-                              ? const SizedBox.square(
-                                  dimension: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: AppColors.primary,
-                                  ),
-                                )
-                              : AppLineIcon(
-                                  AppIcons.offer,
-                                  size: AppIconSize.inline,
-                                  color: _isDeclining
-                                      ? AppColors.textDisabled
-                                      : AppColors.primary,
-                                ),
-                          label: Text(
-                            _isQuoting ? 'Cotizando…' : 'Cotizar',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.hankenGrotesk(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.primary,
-                            disabledForegroundColor: AppColors.textDisabled,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            side: BorderSide(
-                              color: _isQuoting || _isDeclining
-                                  ? AppColors.border
-                                  : AppColors.primary,
-                              width: 1.5,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(32),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-            // ── Active Offer Header ─────────────────────────────────────────
-            if (_unavailableFailure == null &&
-                detailsAsync.valueOrNull != null &&
-                detailsAsync.valueOrNull!.hasQuote)
-              ActiveOfferHeaderCard(
-                details: detailsAsync.valueOrNull!,
-                isStore: isStore,
-                isCancelling: _isCancelling,
-                isDelivering: _isDelivering,
-                onCancelPressed: () => _cancelPurchase(
-                  detailsAsync.valueOrNull!,
-                  isStore: isStore,
-                ),
-                onBuyPressed: () async {
-                  final details = detailsAsync.valueOrNull!;
-                  final confirmed = await ConfirmPurchaseDialog.show(
-                    context,
-                    details: details,
-                  );
-                  if (confirmed != true) return;
-
-                  if (!context.mounted) return;
-                  final usecase = ref.read(buyOfferUseCaseProvider);
-                  final result = await usecase(details.offerId!);
-
-                  result.fold(
-                    (f) {
-                      if (context.mounted) {
-                        context.showSnackBar(
-                          'Error: ${f.message}',
-                          isError: true,
-                        );
-                      }
-                    },
-                    (_) async {
-                      ref.invalidate(chatConversationDetailsProvider(
-                          widget.conversationId));
-                      ref.invalidate(myConversationsProvider);
-                      ref.invalidate(consumerRequestsProvider);
-
-                      // Direct fetch for fresh details without awaiting Riverpod future rebuild loop
-                      final repo = ref.read(chatRepositoryProvider);
-                      final updatedRes = await repo
-                          .getConversationDetails(widget.conversationId);
-                      final freshDetails =
-                          updatedRes.fold((_) => details, (d) => d);
-
-                      if (!context.mounted) return;
-                      await StoreContactSheet.show(
-                        context,
-                        details: freshDetails,
-                        isPostPurchase: true,
-                      );
-                    },
-                  );
-                },
-                onDeliverPressed: () =>
-                    _deliverOffer(detailsAsync.valueOrNull!),
-                onReviewPressed: () async {
-                  final details = detailsAsync.valueOrNull!;
-                  final res = await context.push<bool>(
-                    RouteNames.reviewEditorPath(
-                      targetId: details.storeUserId,
-                      conversationId: widget.conversationId,
-                      providerName: details.participantName,
-                    ),
-                  );
-                  if (res == true && mounted) {
-                    ref.invalidate(
-                        chatConversationDetailsProvider(widget.conversationId));
-                    ref.invalidate(myConversationsProvider);
-                  }
-                },
-              ),
-
-            // ── Messages feed ─────────────────────────────────────────────
             Expanded(
-              child: _unavailableFailure != null
-                  ? CustomScrollView(
-                      controller: _scrollController,
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      slivers: [
-                        SliverToBoxAdapter(
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Container(
-                              width: double.infinity,
-                              color: Colors.white,
-                              padding: const EdgeInsets.all(16),
-                              child: Text(
-                                _unavailableFailure!.message,
-                                style: GoogleFonts.hankenGrotesk(
-                                    color: AppColors.textPrimary, fontSize: 16),
+                child: LayoutBuilder(
+                    builder: (context, constraints) => Column(
+                          children: [
+                            if ((widget.reviewOfferUpdate ||
+                                    (detailsAsync.hasError &&
+                                        !_mustRefreshOffer)) &&
+                                detailsAsync.valueOrNull == null)
+                              Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 24),
+                                  child: OfferUpdatedNotice(
+                                      actualUpdate: widget.reviewOfferUpdate,
+                                      fields: widget.updatedFields,
+                                      loading: detailsAsync.isLoading,
+                                      failed: detailsAsync.hasError,
+                                      onRetry: () => ref.invalidate(
+                                          chatConversationDetailsProvider(
+                                              widget.conversationId)))),
+                            // ── Acciones de consulta (tienda, oferta en INQUIRY) ─────────────
+                            // En una sola fila para conservar el espacio vertical del chat.
+                            // Se mantiene lejos del compositor para evitar toques accidentales.
+                            if (isStore &&
+                                detailsAsync.valueOrNull?.isInquiry == true &&
+                                detailsAsync.valueOrNull?.offerId != null &&
+                                detailsAsync.valueOrNull?.declinedAt == null &&
+                                !_declinedLocally &&
+                                _unavailableFailure == null)
+                              Container(
+                                key: const Key('inquiry-actions-bar'),
+                                width: double.infinity,
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                                color: Colors.white,
+                                child: Row(
+                                  children: [
+                                    if (detailsAsync
+                                            .valueOrNull!.searchMatchId !=
+                                        null)
+                                      Expanded(
+                                        child: SizedBox(
+                                          height: 48,
+                                          child: OutlinedButton.icon(
+                                            key: const Key(
+                                                'decline-inquiry-button'),
+                                            onPressed: _isQuoting ||
+                                                    _quoteEditorOpen ||
+                                                    _isDeclining
+                                                ? null
+                                                : () => _declineFromChat(
+                                                      detailsAsync.valueOrNull!,
+                                                    ),
+                                            icon: _isDeclining
+                                                ? const SizedBox.square(
+                                                    dimension: 16,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: AppColors
+                                                          .textSecondary,
+                                                    ),
+                                                  )
+                                                : AppLineIcon(
+                                                    AppIcons.declined,
+                                                    size: AppIconSize.inline,
+                                                    color: _isQuoting
+                                                        ? AppColors.textDisabled
+                                                        : AppColors
+                                                            .textSecondary,
+                                                  ),
+                                            label: Text(
+                                              _isDeclining
+                                                  ? 'Declinando…'
+                                                  : 'Declinar',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.hankenGrotesk(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor:
+                                                  AppColors.textSecondary,
+                                              disabledForegroundColor:
+                                                  AppColors.textDisabled,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8),
+                                              side: const BorderSide(
+                                                color: AppColors.border,
+                                                width: 1.5,
+                                              ),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(32),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      const Spacer(),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: SizedBox(
+                                        height: 48,
+                                        child: OutlinedButton.icon(
+                                          key:
+                                              const Key('quote-inquiry-button'),
+                                          onPressed: _isQuoting ||
+                                                  _quoteEditorOpen ||
+                                                  _isDeclining
+                                              ? null
+                                              : () => _quoteFromChat(
+                                                    detailsAsync
+                                                        .valueOrNull!.offerId!,
+                                                    presentSubcategoryPath(
+                                                      categoryName: detailsAsync
+                                                          .valueOrNull!
+                                                          .categoryName,
+                                                      subcategoryName:
+                                                          detailsAsync
+                                                              .valueOrNull!
+                                                              .subcategoryName,
+                                                      isCatchAll: detailsAsync
+                                                          .valueOrNull!
+                                                          .subcategoryIsCatchAll,
+                                                      audience:
+                                                          SubcategoryPresentationAudience
+                                                              .store,
+                                                      fallback: 'la solicitud',
+                                                    ),
+                                                    detailsAsync
+                                                        .valueOrNull!.threadId,
+                                                    detailsAsync
+                                                        .valueOrNull!.quantity,
+                                                  ),
+                                          icon: _isQuoting
+                                              ? SizedBox.square(
+                                                  dimension: 16,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                    value: MediaQuery
+                                                            .disableAnimationsOf(
+                                                                context)
+                                                        ? 0.5
+                                                        : null,
+                                                    strokeWidth: 2,
+                                                    color: AppColors.primary,
+                                                  ),
+                                                )
+                                              : AppLineIcon(
+                                                  AppIcons.offer,
+                                                  size: AppIconSize.inline,
+                                                  color: _isDeclining
+                                                      ? AppColors.textDisabled
+                                                      : AppColors.primary,
+                                                ),
+                                          label: Text(
+                                            _isQuoting
+                                                ? 'Cotizando…'
+                                                : 'Cotizar',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.hankenGrotesk(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor: AppColors.primary,
+                                            disabledForegroundColor:
+                                                AppColors.textDisabled,
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8),
+                                            side: BorderSide(
+                                              color: _isQuoting || _isDeclining
+                                                  ? AppColors.border
+                                                  : AppColors.primary,
+                                              width: 1.5,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(32),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ),
-                        ),
-                        messagesAsync.when(
-                          loading: () => const SliverToBoxAdapter(
-                              child: MessageBubbleSkeleton()),
-                          error: (_, __) => SliverToBoxAdapter(
-                            child: _ChatMessagesError(
-                                onRetry: () => ref.invalidate(
-                                    chatMessagesProvider(
-                                        widget.conversationId))),
-                          ),
-                          data: (messages) {
-                            final chronological = messages.reversed.toList();
-                            return SliverPadding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 18, vertical: 16),
-                              sliver: SliverList.builder(
-                                itemCount: chronological.length,
-                                itemBuilder: (context, index) =>
-                                    ChatMessageBubble(
-                                        message: chronological[index]),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    )
-                  : messagesAsync.when(
-                      loading: () => ListView(
-                        reverse: true,
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 18, vertical: 16),
-                        children: const [
-                          MessageBubbleSkeleton(),
-                          MessageBubbleSkeleton(alignRight: true),
-                          MessageBubbleSkeleton(),
-                        ],
-                      ),
-                      error: (_, __) => _ChatMessagesError(
-                        onRetry: () => ref.invalidate(
-                          chatMessagesProvider(widget.conversationId),
-                        ),
-                      ),
-                      data: (messages) {
-                        if (messages.isEmpty) {
-                          return _EmptyChatState(
-                            participantName:
-                                detailsAsync.valueOrNull?.participantName,
-                          );
-                        }
-                        return ListView.builder(
-                          controller: _scrollController,
-                          reverse: true,
-                          keyboardDismissBehavior:
-                              ScrollViewKeyboardDismissBehavior.onDrag,
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 18, vertical: 16),
-                          itemCount: messages.length,
-                          itemBuilder: (context, index) {
-                            final message = messages[index];
-                            return ChatMessageBubble(message: message);
-                          },
-                        );
-                      },
-                    ),
-            ),
 
+                            // ── Active Offer Header ─────────────────────────────────────────
+                            if (_unavailableFailure == null &&
+                                (detailsAsync.valueOrNull ?? _purchaseSnapshot)
+                                        ?.hasQuote ==
+                                    true)
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                    maxHeight: constraints.maxHeight * 0.6),
+                                child: SingleChildScrollView(
+                                  key: const Key('active-offer-scroll'),
+                                  child: ActiveOfferHeaderCard(
+                                    details: (detailsAsync.valueOrNull ??
+                                        _purchaseSnapshot)!,
+                                    isStore: isStore,
+                                    sellerControl:
+                                        isStore && request?.offerId != null
+                                            ? StoreSellersScope.maybeOf(context)
+                                                ?.offerSeller(
+                                                    request!.offerId!,
+                                                    request.seller,
+                                                    request.canChangeSeller)
+                                            : null,
+                                    updateNotice: widget.reviewOfferUpdate ||
+                                            (detailsAsync.hasError &&
+                                                !_mustRefreshOffer)
+                                        ? OfferUpdatedNotice(
+                                            actualUpdate:
+                                                widget.reviewOfferUpdate,
+                                            fields: widget.updatedFields,
+                                            loading: detailsAsync.isLoading,
+                                            failed: detailsAsync.hasError,
+                                            onRetry: () => ref.invalidate(
+                                                chatConversationDetailsProvider(
+                                                    widget.conversationId)))
+                                        : null,
+                                    requestPhotoUrls: requestPhotos,
+                                    requestPhotosLoading:
+                                        requestAsync?.isLoading == true &&
+                                            !requestAsync!.hasValue,
+                                    requestPhotosFailed:
+                                        requestAsync?.hasError == true ||
+                                            (requestAsync?.hasValue == true &&
+                                                request == null),
+                                    onRetryRequestPhotos: requestKey == null
+                                        ? null
+                                        : () => ref.invalidate(
+                                            requestDetailProvider(requestKey)),
+                                    isCancelling: _isCancelling,
+                                    isDelivering: _isDelivering,
+                                    isBuying: _isBuying,
+                                    requiresPriceRefresh: _mustRefreshOffer,
+                                    onBuyPressed: (widget.reviewOfferUpdate &&
+                                                detailsAsync.isLoading) ||
+                                            (detailsAsync.hasError &&
+                                                !_mustRefreshOffer)
+                                        ? null
+                                        : () => _buyOffer(
+                                            (detailsAsync.valueOrNull ??
+                                                _purchaseSnapshot)!),
+                                    onDeliverPressed: () => _deliverOffer(
+                                        detailsAsync.valueOrNull!),
+                                    onReviewPressed: () async {
+                                      final details = detailsAsync.valueOrNull!;
+                                      final res = await context.push<bool>(
+                                        RouteNames.reviewEditorPath(
+                                          targetId: details.storeUserId,
+                                          offerId: details.offerId,
+                                          conversationId: widget.conversationId,
+                                          providerName: details.participantName,
+                                        ),
+                                      );
+                                      if (res == true && mounted) {
+                                        ref.invalidate(
+                                            chatConversationDetailsProvider(
+                                                widget.conversationId));
+                                        ref.invalidate(myConversationsProvider);
+                                      }
+                                    },
+                                  ),
+                                ),
+                              ),
+
+                            // ── Messages feed ─────────────────────────────────────────────
+                            Expanded(
+                              child: _unavailableFailure != null
+                                  ? CustomScrollView(
+                                      controller: _scrollController,
+                                      keyboardDismissBehavior:
+                                          ScrollViewKeyboardDismissBehavior
+                                              .onDrag,
+                                      slivers: [
+                                        SliverToBoxAdapter(
+                                          child: Semantics(
+                                            liveRegion: true,
+                                            child: Container(
+                                              width: double.infinity,
+                                              color: Colors.white,
+                                              padding: const EdgeInsets.all(16),
+                                              child: Text(
+                                                _unavailableFailure!.message,
+                                                style:
+                                                    GoogleFonts.hankenGrotesk(
+                                                        color: AppColors
+                                                            .textPrimary,
+                                                        fontSize: 16),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        SliverToBoxAdapter(
+                                            child: _historyFooter(history)),
+                                        messagesAsync.when(
+                                          loading: () =>
+                                              const SliverToBoxAdapter(
+                                                  child:
+                                                      MessageBubbleSkeleton()),
+                                          error: (_, __) => SliverToBoxAdapter(
+                                            child: _ChatMessagesError(
+                                                onRetry: () => ref.invalidate(
+                                                    chatMessagesProvider(widget
+                                                        .conversationId))),
+                                          ),
+                                          data: (messages) {
+                                            final chronological =
+                                                messages.reversed.toList();
+                                            return SliverPadding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 18,
+                                                      vertical: 16),
+                                              sliver: SliverList.builder(
+                                                itemCount: chronological.length,
+                                                itemBuilder: (context, index) =>
+                                                    ChatMessageBubble(
+                                                        message: chronological[
+                                                            index],
+                                                        senderNameOverride: hideBuyerIdentity
+                                                            ? BuyerIdentity.alias(details
+                                                                    ?.participantName ??
+                                                                chronological[
+                                                                        index]
+                                                                    .senderName)
+                                                            : null),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ],
+                                    )
+                                  : messagesAsync.when(
+                                      loading: () => ListView(
+                                        reverse: true,
+                                        keyboardDismissBehavior:
+                                            ScrollViewKeyboardDismissBehavior
+                                                .onDrag,
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 18, vertical: 16),
+                                        children: const [
+                                          MessageBubbleSkeleton(),
+                                          MessageBubbleSkeleton(
+                                              alignRight: true),
+                                          MessageBubbleSkeleton(),
+                                        ],
+                                      ),
+                                      error: (_, __) => _ChatMessagesError(
+                                        onRetry: () => ref.invalidate(
+                                          chatMessagesProvider(
+                                              widget.conversationId),
+                                        ),
+                                      ),
+                                      data: (messages) {
+                                        if (messages.isEmpty) {
+                                          return _EmptyChatState(
+                                            participantName: participantName,
+                                          );
+                                        }
+                                        return ListView.builder(
+                                          controller: _scrollController,
+                                          reverse: true,
+                                          keyboardDismissBehavior:
+                                              ScrollViewKeyboardDismissBehavior
+                                                  .onDrag,
+                                          physics:
+                                              const BouncingScrollPhysics(),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 18, vertical: 16),
+                                          itemCount: messages.length +
+                                              (history.hasMore ||
+                                                      history.error != null
+                                                  ? 1
+                                                  : 0),
+                                          itemBuilder: (context, index) {
+                                            if (index == messages.length) {
+                                              return _historyFooter(history);
+                                            }
+                                            final message = messages[index];
+                                            return ChatMessageBubble(
+                                              message: message,
+                                              senderNameOverride: hideBuyerIdentity
+                                                  ? BuyerIdentity.alias(details
+                                                          ?.participantName ??
+                                                      message.senderName)
+                                                  : null,
+                                            );
+                                          },
+                                        );
+                                      },
+                                    ),
+                            ),
+                          ],
+                        ))),
             // Cápsula de escritura + acción circular, como un chat móvil.
             ChatMessageComposer(
               controller: _messageController,

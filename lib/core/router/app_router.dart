@@ -1,9 +1,10 @@
+import '../domain/enums/review_target_profile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../core/storage/secure_storage.dart';
+import '../storage/secure_storage.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
-import '../../features/auth/presentation/providers/auth_state.dart';
+import '../session/auth_state.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/forgot_password_page.dart';
 import '../../features/auth/presentation/pages/register_type_page.dart';
@@ -13,9 +14,9 @@ import '../../features/auth/presentation/pages/register_mechanic_page.dart';
 import '../../features/auth/presentation/pages/register_store_page.dart';
 import '../../features/vehicles/presentation/pages/register_vehicles_page.dart';
 import '../../features/onboarding/presentation/pages/onboarding_page.dart';
-import '../../features/home/presentation/pages/home_page.dart';
+import '../composition/app_home_shell.dart';
 import '../../features/home/presentation/pages/providers_list_page.dart';
-import '../../core/domain/enums/service_type.dart';
+import '../domain/enums/service_type.dart';
 import '../../features/home/presentation/pages/mechanic_detail_page.dart';
 import '../../features/home/presentation/pages/store_detail_page.dart';
 import '../../features/chat/presentation/pages/conversations_inbox_page.dart';
@@ -24,6 +25,7 @@ import '../../features/chat/presentation/pages/chat_conversation_page.dart';
 import '../../features/purchases/presentation/pages/consumer_purchases_page.dart';
 import '../../features/chat/presentation/pages/store_sales_page.dart';
 import '../../features/reviews/presentation/pages/provider_reviews_page.dart';
+import '../../features/reviews/presentation/widgets/provider_feedback_integration.dart';
 import '../../features/reviews/presentation/pages/pending_reviews_page.dart';
 import '../../features/reviews/presentation/pages/review_editor_sheet.dart';
 import '../../features/notifications/presentation/pages/notifications_page.dart';
@@ -50,17 +52,25 @@ final routerNotifierProvider = Provider<RouterNotifier>((ref) {
 final appRouterProvider = Provider<GoRouter>((ref) {
   final storage = ref.watch(secureStorageProvider);
   final listenable = ref.watch(routerNotifierProvider);
-  return AppRouter(storage, listenable).router;
+  final revision =
+      ref.watch(authProvider.select((state) => state.profileRevision));
+  final router = AppRouter(storage, listenable,
+          initialLocation: revision > 0 ? RouteNames.home : RouteNames.splash)
+      .router;
+  ref.onDispose(router.dispose);
+  return router;
 });
 
 class AppRouter {
   final SecureStorage _storage;
   final Listenable _listenable;
 
-  AppRouter(this._storage, this._listenable);
+  final String initialLocation;
+  AppRouter(this._storage, this._listenable,
+      {this.initialLocation = RouteNames.splash});
 
   GoRouter get router => GoRouter(
-        initialLocation: RouteNames.splash,
+        initialLocation: initialLocation,
         debugLogDiagnostics: true,
         refreshListenable: _listenable,
         redirect: _redirect,
@@ -150,7 +160,11 @@ class AppRouter {
             name: 'mechanicDetail',
             builder: (context, state) {
               final id = state.pathParameters['id']!;
-              return MechanicDetailPage(mechanicId: id);
+              return ProviderFeedbackIntegration(
+                  child: MechanicDetailPage(
+                mechanicId: id,
+                distanceKm: (state.extra as num?)?.toDouble(),
+              ));
             },
           ),
           GoRoute(
@@ -158,10 +172,12 @@ class AppRouter {
             name: 'workshopDetail',
             builder: (context, state) {
               final id = state.pathParameters['id']!;
-              return StoreDetailPage(
+              return ProviderFeedbackIntegration(
+                  child: StoreDetailPage(
                 storeId: id,
                 serviceType: ServiceType.workshops,
-              );
+                distanceKm: (state.extra as num?)?.toDouble(),
+              ));
             },
           ),
           GoRoute(
@@ -169,11 +185,12 @@ class AppRouter {
             name: 'storeDetail',
             builder: (context, state) {
               final id = state.pathParameters['id']!;
-              return StoreDetailPage(
+              return ProviderFeedbackIntegration(
+                  child: StoreDetailPage(
                 storeId: id,
-                reviewConversationId:
-                    state.uri.queryParameters['reviewConversationId'],
-              );
+                distanceKm: (state.extra as num?)?.toDouble(),
+                reviewOfferId: state.uri.queryParameters['reviewOfferId'],
+              ));
             },
           ),
           GoRoute(
@@ -181,11 +198,23 @@ class AppRouter {
             name: 'providerReviews',
             builder: (context, state) {
               final id = state.pathParameters['targetId']!;
-              final conversationId =
-                  state.uri.queryParameters['conversationId'];
+              final offerId = state.uri.queryParameters['offerId'];
               return ProviderReviewsPage(
                 targetId: id,
-                conversationId: conversationId,
+                targetProfile: ReviewTargetProfile.parse(
+                        state.uri.queryParameters['profile']) ??
+                    (offerId != null ||
+                            (state.uri.queryParameters['view'] == 'received' &&
+                                ProviderScope.containerOf(context,
+                                            listen: false)
+                                        .read(authProvider)
+                                        .user
+                                        ?.role
+                                        .isStore ==
+                                    true)
+                        ? ReviewTargetProfile.store
+                        : ReviewTargetProfile.mechanic),
+                offerId: offerId,
                 isOwnProfile: state.uri.queryParameters['view'] == 'received',
               );
             },
@@ -214,7 +243,9 @@ class AppRouter {
                     : const Duration(milliseconds: 180),
                 child: ReviewEditorSheet(
                   targetId: query['targetId'],
+                  targetProfile: ReviewTargetProfile.parse(query['profile']),
                   conversationId: query['conversationId'],
+                  offerId: query['offerId'],
                   providerName: query['providerName'] ?? 'la tienda',
                   readOnly: query['readOnly'] == 'true',
                 ),
@@ -279,6 +310,12 @@ class AppRouter {
                       state.pathParameters['conversationId']!;
                   return ChatConversationPage(
                     conversationId: conversationId,
+                    reviewOfferUpdate:
+                        state.uri.queryParameters.containsKey('offerUpdated'),
+                    updatedFields: (state.uri.queryParameters['changed'] ?? '')
+                        .split(',')
+                        .where((s) => s.isNotEmpty)
+                        .toList(),
                   );
                 },
               ),
@@ -296,7 +333,14 @@ class AppRouter {
                 name: 'purchaseDetail',
                 builder: (context, state) {
                   final requestId = state.pathParameters['requestId']!;
-                  return ChatThreadDetailPage(threadId: requestId);
+                  return ChatThreadDetailPage(
+                      threadId: requestId,
+                      updatedOfferId: state.uri.queryParameters['offerUpdated'],
+                      updatedFields:
+                          (state.uri.queryParameters['changed'] ?? '')
+                              .split(',')
+                              .where((s) => s.isNotEmpty)
+                              .toList());
                 },
               ),
             ],

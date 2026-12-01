@@ -1,59 +1,16 @@
+import '../../../../core/di/notifications_dependencies.dart';
+export '../../../../core/di/notifications_dependencies.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/network/dio_client.dart';
 import '../../../../core/providers/cache_for.dart';
 import '../../../../core/services/socket_service.dart';
 import '../../../../core/session/session_generation_provider.dart';
-import '../../data/datasources/notifications_remote_datasource.dart';
-import '../../data/repositories/notifications_repository_impl.dart';
-import '../../domain/repositories/notifications_repository.dart';
-import '../../domain/usecases/get_unread_notifications_count_usecase.dart';
 import '../../domain/usecases/get_unread_notifications_usecase.dart';
 import '../../domain/usecases/mark_all_notifications_read_usecase.dart';
 import '../../domain/usecases/mark_notification_read_usecase.dart';
 import 'notifications_state.dart';
-
-final notificationsRemoteDatasourceProvider =
-    Provider<NotificationsRemoteDatasource>((ref) {
-  return NotificationsRemoteDatasource(ref.watch(dioClientProvider));
-});
-
-final notificationsRepositoryProvider =
-    Provider<NotificationsRepository>((ref) {
-  return NotificationsRepositoryImpl(
-    ref.watch(notificationsRemoteDatasourceProvider),
-  );
-});
-
-final getUnreadNotificationsUseCaseProvider =
-    Provider<GetUnreadNotificationsUseCase>((ref) {
-  return GetUnreadNotificationsUseCase(
-    ref.watch(notificationsRepositoryProvider),
-  );
-});
-
-final markNotificationReadUseCaseProvider =
-    Provider<MarkNotificationReadUseCase>((ref) {
-  return MarkNotificationReadUseCase(
-    ref.watch(notificationsRepositoryProvider),
-  );
-});
-
-final markAllNotificationsReadUseCaseProvider =
-    Provider<MarkAllNotificationsReadUseCase>((ref) {
-  return MarkAllNotificationsReadUseCase(
-    ref.watch(notificationsRepositoryProvider),
-  );
-});
-
-final getUnreadNotificationsCountUseCaseProvider =
-    Provider<GetUnreadNotificationsCountUseCase>((ref) {
-  return GetUnreadNotificationsCountUseCase(
-    ref.watch(notificationsRepositoryProvider),
-  );
-});
 
 final unreadNotificationsCountProvider =
     FutureProvider.autoDispose<int>((ref) async {

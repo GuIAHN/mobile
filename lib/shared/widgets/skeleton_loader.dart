@@ -187,7 +187,8 @@ class ThreadCardSkeleton extends StatelessWidget {
                     SizedBox(height: 6),
                     SkeletonBox(width: 130, height: 14, borderRadius: 4),
                     SizedBox(height: 10),
-                    SkeletonBox(width: double.infinity, height: 14, borderRadius: 4),
+                    SkeletonBox(
+                        width: double.infinity, height: 14, borderRadius: 4),
                   ],
                 ),
               ),
@@ -206,7 +207,8 @@ class ThreadCardSkeleton extends StatelessWidget {
             child: Divider(height: 1, thickness: 1, color: AppColors.border),
           ),
           if (isStore)
-            const SkeletonBox(width: double.infinity, height: 48, borderRadius: 14)
+            const SkeletonBox(
+                width: double.infinity, height: 48, borderRadius: 14)
           else
             const Row(
               crossAxisAlignment: CrossAxisAlignment.end,

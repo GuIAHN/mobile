@@ -1,3 +1,8 @@
+import '../../../../core/data/models/store_seller_model.dart';
+import '../../../../core/utils/offer_photo_urls.dart';
+import '../models/quoted_request_model.dart';
+import '../../../../core/utils/request_photo_urls.dart';
+import '../../../../core/network/page_metadata.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/network/api_endpoints.dart';
 import '../models/chat_thread_model.dart';
@@ -35,9 +40,9 @@ class ChatRemoteDataSource {
     var endpoint =
         isStore ? ApiEndpoints.storeSearchRequests : ApiEndpoints.searchMe;
     if (statusFilter != null && statusFilter.isNotEmpty) {
-      endpoint = '$endpoint?status=$statusFilter&page=$page&pageSize=$pageSize';
+      endpoint = '$endpoint?status=$statusFilter&page=$page&limit=$pageSize';
     } else {
-      endpoint = '$endpoint?page=$page&pageSize=$pageSize';
+      endpoint = '$endpoint?page=$page&limit=$pageSize';
     }
 
     final response = await _dioClient.get(endpoint);
@@ -64,7 +69,14 @@ class ChatRemoteDataSource {
           : _consumerThreadFromJson(json);
     }).toList();
 
+    threads.sort((a, b) => (b.createdAt ?? b.lastActivityAt)
+        .compareTo(a.createdAt ?? a.lastActivityAt));
+    final metadata =
+        PageMetadata.fromResponse(rawData, page: page, pageSize: pageSize);
     return ChatThreadsResult(
+      page: metadata.page,
+      pageSize: metadata.pageSize,
+      total: metadata.total,
       threads: threads,
       counts: counts,
     );
@@ -115,6 +127,7 @@ class ChatRemoteDataSource {
       requestType: ServiceType.spareParts,
       unreadCount: _asInt(json['unreadCount']) ?? 0,
       conversationCount: _asInt(json['totalOffersCount']) ?? (hasOffer ? 1 : 0),
+      createdAt: _asDateTime(json['createdAt']),
       lastActivityAt: DateTime.parse(
         (json['lastMessageAt'] ?? json['createdAt']).toString(),
       ),
@@ -122,6 +135,20 @@ class ChatRemoteDataSource {
       soldByAnotherStore: json['soldByAnotherStore'] as bool? ?? false,
       clientName: json['consumerName']?.toString() ?? 'Cliente',
       fotoUrl: json['photoUrl']?.toString(),
+      photoUrls: requestPhotoUrls(json),
+      contentVersion: _asInt(json['contentVersion']) ?? 1,
+      contentUpdatedAt: _asDateTime(json['contentUpdatedAt']),
+      quantity: _asInt(json['quantity']) ?? 1,
+      quantityAssumed: json['quantityAssumed'] == true,
+      quotedRequestVersion:
+          _asInt(_asJsonMap(json['myOffer'])?['quotedRequestVersion']),
+      quotedRequest: QuotedRequestModel.fromJson(
+          _asJsonMap(json['myOffer'])?['quotedRequest']),
+      requestChangedSinceQuote:
+          _asJsonMap(json['myOffer'])?['requestChangedSinceQuote'] == true,
+      canEditQuote: _asJsonMap(json['actions'])?['canEditQuote'] as bool?,
+      seller: StoreSellerModel.optional(json['seller'] ?? offer?['seller']),
+      canChangeSeller: _asJsonMap(json['actions'])?['canChangeSeller'] == true,
       details: json['details']?.toString(),
       partType: json['partType']?.toString(),
       vehicleYear: _asInt(vehicle?['year']),
@@ -140,6 +167,7 @@ class ChatRemoteDataSource {
       hasOffer: hasOffer,
       offerId: (json['offerId'] ?? offer?['id'])?.toString(),
       offerStatus: offerStatus,
+      unitPrice: _asDouble(json['offerUnitPrice'] ?? offer?['unitPrice']),
       offerPrice: _asDouble(json['offerPrice'] ?? offer?['price']),
       deliveryCost: _asDouble(json['deliveryCost'] ?? offer?['deliveryCost']),
       totalCost: _asDouble(json['totalCost'] ?? offer?['totalCost']),
@@ -187,12 +215,18 @@ class ChatRemoteDataSource {
       requestType: ServiceType.spareParts,
       unreadCount: _asInt(json['unreadCount']) ?? count,
       conversationCount: _asInt(json['totalOffersCount']) ?? count,
+      createdAt: _asDateTime(json['createdAt']),
       lastActivityAt: DateTime.parse(
         (json['lastMessageAt'] ?? json['createdAt']).toString(),
       ),
       isOpen: json['status'] == 'OPEN',
       clientId: json['consumerId']?.toString(),
       fotoUrl: json['photoUrl']?.toString(),
+      photoUrls: requestPhotoUrls(json),
+      contentVersion: _asInt(json['contentVersion']) ?? 1,
+      contentUpdatedAt: _asDateTime(json['contentUpdatedAt']),
+      quantity: _asInt(json['quantity']) ?? 1,
+      quantityAssumed: json['quantityAssumed'] == true,
       details: json['details']?.toString(),
       partType: json['partType']?.toString(),
       vehicleYear: _asInt(vehicle?['year']),
@@ -209,6 +243,7 @@ class ChatRemoteDataSource {
       hasOffer: purchasedOffer != null,
       offerId: purchasedOffer?['offerId']?.toString(),
       offerStatus: purchasedOffer?['status']?.toString(),
+      unitPrice: _asDouble(purchasedOffer?['unitPrice']),
       offerPrice: _asDouble(purchasedOffer?['price']),
       deliveryCost: _asDouble(purchasedOffer?['deliveryCost']),
       totalCost: _asDouble(purchasedOffer?['totalCost']),
@@ -251,10 +286,33 @@ class ChatRemoteDataSource {
       return const [];
     }
 
-    // Consumer side
-    final response = await _dioClient.get(ApiEndpoints.searchOffers(threadId));
-    final raw = response.data;
-    final data = raw is Map ? (raw['items'] as List? ?? const []) : raw as List;
+    // Offer comparison and its local price/distance filters require the whole
+    // matching set. Traverse server pages rather than silently keeping 20/50.
+    final data = <dynamic>[];
+    final ids = <String>{};
+    var page = 1;
+    var pageSize = 20;
+    while (true) {
+      final response = await _dioClient.get(
+          '${ApiEndpoints.searchOffers(threadId)}?page=$page&limit=$pageSize');
+      final raw = response.data;
+      final batch =
+          raw is Map ? (raw['items'] as List? ?? const []) : raw as List;
+      final metadata =
+          PageMetadata.fromResponse(raw, page: page, pageSize: pageSize);
+      final additions =
+          batch.where((item) => ids.add(item['id'].toString())).toList();
+      data.addAll(additions);
+      if (batch.isEmpty ||
+          (additions.isEmpty && metadata.total == null) ||
+          (metadata.total != null
+              ? metadata.page * metadata.pageSize >= metadata.total!
+              : batch.length < metadata.pageSize)) {
+        break;
+      }
+      page = metadata.page + 1;
+      pageSize = metadata.pageSize;
+    }
 
     return data.map((json) {
       final store = json['store'] as Map<String, dynamic>?;
@@ -267,9 +325,8 @@ class ChatRemoteDataSource {
         lastMessage: (json['lastMessage'] ?? json['message'] ?? '').toString(),
         lastMessageIsFromMe: _lastMessageIsFromMe(json),
         unreadCount: json['unreadCount'] as int? ?? 0,
-        lastMessageAt: DateTime.parse(
-          (json['lastMessageAt'] ?? json['createdAt']).toString(),
-        ),
+        lastMessageAt: _asDateTime(json['lastMessageAt']),
+        createdAt: _asDateTime(json['createdAt']),
         offerId: json['id'],
         offerStatus: json['status'],
         searchMatchId: json['searchMatchId'] as String?,
@@ -288,6 +345,8 @@ class ChatRemoteDataSource {
         price: json['price'] != null
             ? double.tryParse(json['price'].toString())
             : null,
+        quantity: _asInt(json['quantity']) ?? 1,
+        unitPrice: _asDouble(json['unitPrice']),
         deliveryCost: json['deliveryCost'] != null
             ? double.tryParse(json['deliveryCost'].toString())
             : null,
@@ -295,7 +354,9 @@ class ChatRemoteDataSource {
             ? double.tryParse(json['totalCost'].toString())
             : null,
         spareBrand: json['spareBrand'],
-        sparePhotoUrl: json['sparePhotoUrl'],
+        sparePhotoUrl: offerPhotoUrls(json).firstOrNull,
+        sparePhotoUrls: offerPhotoUrls(json),
+        requestChangedSinceQuote: json['requestChangedSinceQuote'] == true,
         // Señales de confianza reales de la tienda (enriquecidas por el API)
         storeLogoUrl: store?['logoUrl'] as String?,
         verified: store?['verified'] as bool? ?? false,
@@ -310,9 +371,14 @@ class ChatRemoteDataSource {
   }
 
   Future<List<ChatMessageModel>> getMessages(
-      String conversationId, UserRole role) async {
-    final response =
-        await _dioClient.get('conversations/$conversationId/messages');
+      String conversationId, UserRole role,
+      {DateTime? before, int limit = 30}) async {
+    final endpoint =
+        Uri(path: 'conversations/$conversationId/messages', queryParameters: {
+      'limit': '$limit',
+      if (before != null) 'before': before.toUtc().toIso8601String(),
+    });
+    final response = await _dioClient.get(endpoint.toString());
     final data = response.data as List;
     final currentUserId = getCurrentUserId();
     return data
@@ -340,8 +406,10 @@ class ChatRemoteDataSource {
     return response.data['id'];
   }
 
-  Future<List<ChatConversationModel>> getMyConversations() async {
-    final response = await _dioClient.get('conversations/me');
+  Future<List<ChatConversationModel>> getMyConversations(
+      {int page = 1, int pageSize = 20}) async {
+    final response =
+        await _dioClient.get('conversations/me?page=$page&limit=$pageSize');
     final data = response.data as List;
     final currentUserId = getCurrentUserId();
     return data
@@ -375,38 +443,30 @@ class ChatRemoteDataSource {
   /// puede chatear antes de cotizar.
   Future<ChatConversationModel> createQuote({
     required String threadId,
+    String? sellerId,
     String? searchMatchId,
     double? price,
+    double? unitPrice,
     double? deliveryCost,
     String? brand,
     String? photoPath,
+    List<String>? sparePhotoUrls,
+    String? message,
   }) async {
     // Normal navigation already owns this id. The inbox lookup remains only
     // as a compatibility fallback for old deep links and stale local state.
     var resolvedSearchMatchId = searchMatchId;
     if (resolvedSearchMatchId == null || resolvedSearchMatchId.isEmpty) {
-      // A stale/deep-link request may no longer be in the default PENDING
-      // page. Keep this compatibility lookup bounded while covering all
-      // statuses and a substantially larger window.
-      const fallbackEndpoint =
-          '${ApiEndpoints.storeSearchRequests}?status=ALL&page=1&pageSize=100';
-      final reqsRes = await _dioClient.get(fallbackEndpoint);
-      final rawReqs = reqsRes.data;
-      final List reqs = rawReqs is Map && rawReqs.containsKey('items')
-          ? (rawReqs['items'] as List)
-          : (rawReqs is List ? rawReqs : []);
-      Map<String, dynamic>? match;
-      for (final rawRequest in reqs) {
-        if (rawRequest is! Map || rawRequest['id'] != threadId) continue;
-        match = Map<String, dynamic>.from(rawRequest);
-        break;
-      }
-      resolvedSearchMatchId = match?['searchMatchId']?.toString();
+      final detail = await getRequestDetail(threadId, UserRole.store);
+      resolvedSearchMatchId = detail.searchMatchId;
     }
     if (resolvedSearchMatchId == null || resolvedSearchMatchId.isEmpty) {
       throw Exception('SearchMatch not found for this request');
     }
 
+    if (photoPath != null && sparePhotoUrls != null) {
+      throw ArgumentError('Envía solo sparePhotoUrls o photoPath.');
+    }
     String? sparePhotoUrl = photoPath;
     if (photoPath != null &&
         photoPath.isNotEmpty &&
@@ -417,9 +477,13 @@ class ChatRemoteDataSource {
 
     final payload = {
       'searchMatchId': resolvedSearchMatchId,
+      if (sellerId != null) 'sellerId': sellerId,
       if (price != null) 'price': price,
+      if (unitPrice != null) 'unitPrice': unitPrice,
       if (deliveryCost != null) 'deliveryCost': deliveryCost,
-      if (brand != null && brand.isNotEmpty) 'spareBrand': brand,
+      if (brand != null) 'spareBrand': brand,
+      if (message != null) 'message': message,
+      if (sparePhotoUrls != null) 'sparePhotoUrls': sparePhotoUrls,
       if (sparePhotoUrl != null && sparePhotoUrl.isNotEmpty)
         'sparePhotoUrl': sparePhotoUrl,
     };
@@ -443,7 +507,8 @@ class ChatRemoteDataSource {
       participantName: 'Mi Tienda',
       lastMessage: json['message'] ?? '',
       unreadCount: 0,
-      lastMessageAt: DateTime.parse(json['createdAt']),
+      lastMessageAt: _asDateTime(json['lastMessageAt']),
+      createdAt: _asDateTime(json['createdAt']),
       offerId: offerId,
       offerStatus: json['status'],
       searchMatchId: resolvedSearchMatchId,
@@ -458,8 +523,12 @@ class ChatRemoteDataSource {
       totalCost: json['totalCost'] != null
           ? double.tryParse(json['totalCost'].toString())
           : null,
+      quantity: _asInt(json['quantity']) ?? 1,
+      unitPrice: _asDouble(json['unitPrice']),
       spareBrand: json['spareBrand'],
-      sparePhotoUrl: json['sparePhotoUrl'],
+      sparePhotoUrl: offerPhotoUrls(json).firstOrNull,
+      sparePhotoUrls: offerPhotoUrls(json),
+      requestChangedSinceQuote: json['requestChangedSinceQuote'] == true,
     );
   }
 
@@ -467,12 +536,18 @@ class ChatRemoteDataSource {
   /// PATCH /offers/:id — con precio sobre una INQUIRY la promueve a SENT.
   Future<void> quoteOffer({
     required String offerId,
-    required double price,
+    double? price,
+    double? unitPrice,
     required bool updateDeliveryCost,
     double? deliveryCost,
     String? brand,
     String? photoPath,
+    List<String>? sparePhotoUrls,
+    String? message,
   }) async {
+    if (photoPath != null && sparePhotoUrls != null) {
+      throw ArgumentError('Envía solo sparePhotoUrls o photoPath.');
+    }
     String? sparePhotoUrl = photoPath;
     if (photoPath != null &&
         photoPath.isNotEmpty &&
@@ -482,16 +557,20 @@ class ChatRemoteDataSource {
     }
 
     await _dioClient.patch('offers/$offerId', data: {
-      'price': price,
+      if (price != null) 'price': price,
+      if (unitPrice != null) 'unitPrice': unitPrice,
       if (updateDeliveryCost) 'deliveryCost': deliveryCost,
-      if (brand != null && brand.isNotEmpty) 'spareBrand': brand,
+      if (brand != null) 'spareBrand': brand,
+      if (message != null) 'message': message,
+      if (sparePhotoUrls != null) 'sparePhotoUrls': sparePhotoUrls,
       if (sparePhotoUrl != null && sparePhotoUrl.isNotEmpty)
         'sparePhotoUrl': sparePhotoUrl,
     });
   }
 
-  Future<void> buyOffer(String offerId) async {
-    await _dioClient.post('offers/$offerId/buy');
+  Future<void> buyOffer(String offerId, {required double expectedTotal}) async {
+    await _dioClient
+        .post('offers/$offerId/buy', data: {'expectedTotal': expectedTotal});
   }
 
   Future<void> deliverOffer(String offerId) async {

@@ -1,7 +1,3 @@
-import 'package:flutter/material.dart';
-
-import '../../theme/app_icons.dart';
-
 /// Tipo de repuesto disponible para búsqueda.
 /// Mapea directamente al enum `PartType` del backend.
 enum PartType {
@@ -51,20 +47,6 @@ extension PartTypeX on PartType {
         return 'Alternativo / compatible';
       case PartType.used:
         return 'Repuesto previamente utilizado';
-    }
-  }
-
-  /// Icono representativo del tipo.
-  IconData get icon {
-    switch (this) {
-      case PartType.performance:
-        return AppIcons.partPerformance;
-      case PartType.original:
-        return AppIcons.partOriginal;
-      case PartType.generic:
-        return AppIcons.partGeneric;
-      case PartType.used:
-        return AppIcons.partUsed;
     }
   }
 }

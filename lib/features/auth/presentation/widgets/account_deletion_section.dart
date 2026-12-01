@@ -5,7 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../domain/entities/user.dart';
+import '../../../../core/domain/entities/user.dart';
 import '../providers/auth_provider.dart';
 
 class AccountDeletionSection extends ConsumerStatefulWidget {
@@ -316,6 +316,7 @@ class _DeletionConfirmationSheetState
                   Text('Eliminar cuenta', style: AppTypography.h1),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
+                    '${widget.user.profiles?.hasBoth == true ? 'Esta acción afecta a tu tienda y a tu taller. No se eliminan por separado. ' : ''}'
                     'Tu cuenta quedará programada para eliminación. '
                     'Podrás restaurarla durante el período informado antes '
                     'de que tus datos se eliminen definitivamente.',

@@ -1,3 +1,4 @@
+import '../../../../core/theme/offer_status_visuals.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_icons.dart';
@@ -6,7 +7,7 @@ import '../../../../core/domain/enums/part_type.dart';
 import '../../../../shared/utils/subcategory_presentation.dart';
 import '../../domain/entities/chat_thread.dart';
 import '_atoms/card_shell.dart';
-import '_atoms/card_tokens.dart';
+import '../../../../shared/widgets/card_tokens.dart';
 import '_atoms/expiration_label.dart';
 
 /// Card de solicitud de búsqueda — vista consumidor.
@@ -105,7 +106,7 @@ class ConsumerThreadCard extends StatelessWidget {
                   children: [
                     CardThumb(
                       key: const Key('consumer-request-thumbnail'),
-                      url: thread.fotoUrl,
+                      url: thread.coverPhotoUrl,
                       vehicleType: thread.vehicleType,
                       title: thread.title,
                       size: 112,

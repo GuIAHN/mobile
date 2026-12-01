@@ -5,13 +5,228 @@ import 'package:guiautomotriz_mobile/core/network/api_endpoints.dart';
 import 'package:guiautomotriz_mobile/core/network/dio_client.dart';
 import 'package:guiautomotriz_mobile/features/chat/data/datasources/chat_remote_datasource.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:guiautomotriz_mobile/features/chat/data/repositories/chat_repository_impl.dart';
+import 'package:guiautomotriz_mobile/features/chat/domain/usecases/buy_offer_usecase.dart';
+import 'package:guiautomotriz_mobile/core/error/failures.dart';
 
 class _MockDioClient extends Mock implements DioClient {}
 
 void main() {
+  test(
+      'buy carries the confirmed total through all layers, delivery included once',
+      () async {
+    final client = _MockDioClient();
+    when(() => client.post('offers/o/buy', data: any(named: 'data')))
+        .thenAnswer((_) async =>
+            Response(requestOptions: RequestOptions(path: 'offers/o/buy')));
+    final buy = BuyOfferUseCase(ChatRepositoryImpl(
+        remoteDataSource: ChatRemoteDataSource(client, () => 'consumer'),
+        getCurrentRole: () => UserRole.consumer));
+    expect((await buy('o', expectedTotal: 39.05)).isRight(), isTrue);
+    verify(() => client.post('offers/o/buy', data: {'expectedTotal': 39.05}))
+        .called(1);
+    for (final total in [double.nan, double.infinity, -1.0]) {
+      expect((await buy('o', expectedTotal: total)).fold((f) => f, (_) => null),
+          isA<ValidationFailure>());
+    }
+    verifyNoMoreInteractions(client);
+  });
+
+  for (final role in [UserRole.consumer, UserRole.store]) {
+    for (final version in [null, 3]) {
+      test('$role reads request content versions (legacy: ${version == null})',
+          () async {
+        final client = _MockDioClient();
+        final endpoint = role == UserRole.store
+            ? ApiEndpoints.storeSearchRequestDetail('r')
+            : ApiEndpoints.searchDetail('r');
+        when(() => client.get(endpoint)).thenAnswer((_) async =>
+            Response(requestOptions: RequestOptions(path: endpoint), data: {
+              'id': 'r',
+              'status': 'OPEN',
+              'requestStatus': 'OPEN',
+              'createdAt': '2026-11-12T12:00:00Z',
+              if (version != null) 'contentVersion': version,
+              if (version != null) 'contentUpdatedAt': '2026-11-12T13:00:00Z',
+            }));
+        final request = await ChatRemoteDataSource(client, () => 'me')
+            .getRequestDetail('r', role);
+        expect(request.contentVersion, version ?? 1);
+        expect(request.contentUpdatedAt,
+            version == null ? null : DateTime.utc(2026, 11, 12, 13));
+      });
+    }
+  }
+
+  test('quotes multiple units using unitPrice and parses the server subtotal',
+      () async {
+    final client = _MockDioClient();
+    when(() => client.post('offers', data: any(named: 'data'))).thenAnswer(
+        (_) async =>
+            Response(requestOptions: RequestOptions(path: 'offers'), data: {
+              'id': 'o',
+              'conversationId': 'c',
+              'createdAt': '2026-11-08T00:00:00Z',
+              'status': 'SENT',
+              'quantity': 3,
+              'unitPrice': 12.35,
+              'price': 37.05,
+              'deliveryCost': 2,
+              'totalCost': 39.05,
+            }));
+    final result = await ChatRemoteDataSource(client, () => 'store')
+        .createQuote(
+            threadId: 'r',
+            searchMatchId: 'match',
+            unitPrice: 12.35,
+            deliveryCost: 2);
+    final body =
+        verify(() => client.post('offers', data: captureAny(named: 'data')))
+            .captured
+            .single as Map;
+    expect(body['unitPrice'], 12.35);
+    expect(body.containsKey('price'), isFalse);
+    expect(result.quantity, 3);
+    expect(result.unitPrice, 12.35);
+    expect(result.price, 37.05);
+    expect(result.totalCost, 39.05);
+  });
+
+  test('requotes an inquiry with unitPrice without sending a legacy total',
+      () async {
+    final client = _MockDioClient();
+    when(() => client.patch('offers/o', data: any(named: 'data'))).thenAnswer(
+        (_) async =>
+            Response(requestOptions: RequestOptions(path: 'offers/o')));
+    await ChatRemoteDataSource(client, () => 'store').quoteOffer(
+        offerId: 'o',
+        unitPrice: 0.15,
+        updateDeliveryCost: true,
+        deliveryCost: 0);
+    verify(() => client.patch('offers/o',
+        data: {'unitPrice': 0.15, 'deliveryCost': 0.0})).called(1);
+  });
+
+  for (final role in [UserRole.consumer, UserRole.store]) {
+    test('$role preserves pagination metadata and orders requests by creation',
+        () async {
+      final client = _MockDioClient();
+      final base = role == UserRole.store
+          ? ApiEndpoints.storeSearchRequests
+          : ApiEndpoints.searchMe;
+      final endpoint = '$base?status=ALL&page=2&limit=5';
+      when(() => client.get(endpoint)).thenAnswer((_) async =>
+          Response(requestOptions: RequestOptions(path: endpoint), data: {
+            'items': [
+              {
+                'id': 'old',
+                'createdAt': '2026-10-01T00:00:00Z',
+                'lastMessageAt': '2026-11-03T00:00:00Z'
+              },
+              {'id': 'new', 'createdAt': '2026-11-02T00:00:00Z'},
+            ],
+            'total': 13,
+            'page': 2,
+            'limit': 5,
+            'counts': {'all': 13},
+          }));
+      final result = await ChatRemoteDataSource(client, () => 'me')
+          .getChatThreads(role, statusFilter: 'ALL', page: 2, pageSize: 5);
+      expect(result.threads.map((t) => t.id), ['new', 'old']);
+      expect(result.page, 2);
+      expect(result.pageSize, 5);
+      expect(result.total, 13);
+      expect(result.hasMore, isTrue);
+      expect(result.counts['all'], 13);
+      verify(() => client.get(endpoint)).called(1);
+    });
+  }
+
+  test('offer comparison traverses every server page and deduplicates offers',
+      () async {
+    final client = _MockDioClient();
+    final requested = <int>[];
+    when(() => client.get(any())).thenAnswer((call) async {
+      final endpoint = call.positionalArguments.first as String;
+      final uri = Uri.parse(endpoint);
+      final page = int.parse(uri.queryParameters['page']!);
+      requested.add(page);
+      final start = (page - 1) * 20;
+      final end = page == 3 ? 43 : page * 20;
+      return Response(requestOptions: RequestOptions(path: endpoint), data: {
+        'items': [
+          for (var i = start; i < end; i++)
+            {
+              'id': 'offer-$i',
+              'createdAt': '2026-11-03T00:00:00Z',
+              'status': 'SENT',
+            }
+        ],
+        'page': page,
+        'limit': 20,
+        'total': 43,
+      });
+    });
+    final items = await ChatRemoteDataSource(client, () => 'me')
+        .getConversations('request', UserRole.consumer);
+    expect(items, hasLength(43));
+    expect(items.last.offerId, 'offer-42');
+    expect(requested, [1, 2, 3]);
+  });
+
+  test(
+      'a duplicate-only offers page does not hide remaining pages with a known total',
+      () async {
+    final client = _MockDioClient();
+    final requested = <int>[];
+    when(() => client.get(any())).thenAnswer((call) async {
+      final endpoint = call.positionalArguments.first as String;
+      final page = int.parse(Uri.parse(endpoint).queryParameters['page']!);
+      requested.add(page);
+      final start = page == 3 ? 20 : 0;
+      return Response(requestOptions: RequestOptions(path: endpoint), data: {
+        'items': [
+          for (var i = start; i < start + 20; i++)
+            {
+              'id': 'offer-$i',
+              'createdAt': '2026-11-03T00:00:00Z',
+              'status': 'SENT',
+            }
+        ],
+        'page': page,
+        'limit': 20,
+        'total': 60,
+      });
+    });
+    final items = await ChatRemoteDataSource(client, () => 'me')
+        .getConversations('request', UserRole.consumer);
+    expect(items, hasLength(40));
+    expect(items.last.offerId, 'offer-39');
+    expect(requested, [1, 2, 3]);
+  });
+
+  test('message history sends the oldest loaded timestamp as UTC cursor',
+      () async {
+    final client = _MockDioClient();
+    when(() => client.get(any())).thenAnswer((call) async => Response(
+        requestOptions:
+            RequestOptions(path: call.positionalArguments.first as String),
+        data: []));
+    final cursor = DateTime.parse('2026-11-03T10:00:00-04:00');
+    await ChatRemoteDataSource(client, () => 'me')
+        .getMessages('chat', UserRole.consumer, before: cursor, limit: 30);
+    final endpoint =
+        verify(() => client.get(captureAny())).captured.single as String;
+    final uri = Uri.parse(endpoint);
+    expect(uri.path, 'conversations/chat/messages');
+    expect(uri.queryParameters,
+        {'limit': '30', 'before': '2026-11-03T14:00:00.000Z'});
+  });
+
   test('reads offers from the new paginated response envelope', () async {
     final client = _MockDioClient();
-    final endpoint = ApiEndpoints.searchOffers('request-paginated');
+    final endpoint =
+        '${ApiEndpoints.searchOffers('request-paginated')}?page=1&limit=20';
     when(() => client.get(endpoint)).thenAnswer(
       (_) async => Response(
         requestOptions: RequestOptions(path: endpoint),
@@ -78,9 +293,10 @@ void main() {
   test('keeps latest-message authorship after the conversation is read',
       () async {
     final client = _MockDioClient();
-    when(() => client.get('conversations/me')).thenAnswer(
+    when(() => client.get('conversations/me?page=1&limit=20')).thenAnswer(
       (_) async => Response(
-        requestOptions: RequestOptions(path: 'conversations/me'),
+        requestOptions:
+            RequestOptions(path: 'conversations/me?page=1&limit=20'),
         statusCode: 200,
         data: const [
           {
@@ -112,7 +328,8 @@ void main() {
 
   test('offer card uses the latest chat message and its timestamp', () async {
     final client = _MockDioClient();
-    final endpoint = ApiEndpoints.searchOffers('request-1');
+    final endpoint =
+        '${ApiEndpoints.searchOffers('request-1')}?page=1&limit=20';
     when(() => client.get(endpoint)).thenAnswer(
       (_) async => Response(
         requestOptions: RequestOptions(path: endpoint),
@@ -157,7 +374,8 @@ void main() {
   test('offer card remains compatible with the previous API contract',
       () async {
     final client = _MockDioClient();
-    final endpoint = ApiEndpoints.searchOffers('request-1');
+    final endpoint =
+        '${ApiEndpoints.searchOffers('request-1')}?page=1&limit=20';
     when(() => client.get(endpoint)).thenAnswer(
       (_) async => Response(
         requestOptions: RequestOptions(path: endpoint),
@@ -182,8 +400,9 @@ void main() {
     );
 
     expect(result.single.lastMessage, 'Vista previa heredada');
+    expect(result.single.lastMessageAt, isNull);
     expect(
-      result.single.lastMessageAt,
+      result.single.activityAt,
       DateTime.parse('2026-08-20T12:00:00.000Z'),
     );
   });
@@ -191,7 +410,8 @@ void main() {
   test('reads cancellation metadata and store reputation from offers',
       () async {
     final client = _MockDioClient();
-    final endpoint = ApiEndpoints.searchOffers('request-1');
+    final endpoint =
+        '${ApiEndpoints.searchOffers('request-1')}?page=1&limit=20';
     when(() => client.get(endpoint)).thenAnswer(
       (_) async => Response(
         requestOptions: RequestOptions(path: endpoint),
@@ -233,9 +453,10 @@ void main() {
 
   test('reads flat reputation fields from the conversations inbox', () async {
     final client = _MockDioClient();
-    when(() => client.get('conversations/me')).thenAnswer(
+    when(() => client.get('conversations/me?page=1&limit=20')).thenAnswer(
       (_) async => Response(
-        requestOptions: RequestOptions(path: 'conversations/me'),
+        requestOptions:
+            RequestOptions(path: 'conversations/me?page=1&limit=20'),
         statusCode: 200,
         data: const [
           {
@@ -473,18 +694,17 @@ void main() {
     ).called(1);
   });
 
-  test('keeps the sales lookup as create-quote fallback', () async {
+  test('loads request detail directly as create-quote fallback', () async {
     final client = _MockDioClient();
     final dataSource = ChatRemoteDataSource(client, () => 'store-1');
-    const fallbackEndpoint =
-        '${ApiEndpoints.storeSearchRequests}?status=ALL&page=1&pageSize=100';
+    final fallbackEndpoint = ApiEndpoints.storeSearchRequestDetail('request-1');
     when(() => client.get(fallbackEndpoint)).thenAnswer(
       (_) async => Response(
         requestOptions: RequestOptions(path: fallbackEndpoint),
         data: const {
-          'items': [
-            {'id': 'request-1', 'searchMatchId': 'match-fallback'},
-          ],
+          'id': 'request-1',
+          'searchMatchId': 'match-fallback',
+          'createdAt': '2026-08-24T12:00:00.000Z',
         },
       ),
     );

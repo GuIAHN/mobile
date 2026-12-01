@@ -5,7 +5,7 @@ import 'package:guiautomotriz_mobile/core/theme/app_theme.dart';
 import 'package:guiautomotriz_mobile/features/chat/domain/entities/chat_conversation.dart';
 import 'package:guiautomotriz_mobile/features/chat/presentation/widgets/store_contact_sheet.dart';
 
-ChatConversation _details({String? phone = '+504 9999-0000'}) {
+ChatConversation _details({String? phone = '+58 9999-0000'}) {
   return ChatConversation(
     id: 'conversation-1',
     threadId: 'request-1',
@@ -18,7 +18,7 @@ ChatConversation _details({String? phone = '+504 9999-0000'}) {
     price: 1250,
     spareBrand: 'Alternador Denso',
     storePhone: phone,
-    storeAddress: 'Boulevard Morazán, Tegucigalpa',
+    storeAddress: 'Av. Francisco de Miranda, Caracas',
   );
 }
 
@@ -53,7 +53,7 @@ void main() {
       subcategoryName: 'Nombre administrativo variable',
       subcategoryIsCatchAll: true,
       categoryName: 'Electricidad',
-      storePhone: '+504 9999-0000',
+      storePhone: '+58 9999-0000',
     );
 
     await tester.pumpWidget(_subject(details));

@@ -23,6 +23,7 @@ class NotificationModel extends Equatable {
 
   /// Id de la notificación persistida, cuando proviene del backend.
   final String? sourceId;
+  final String? targetProfile;
 
   /// Ruta interna que debe abrirse al tocar el aviso.
   final String? destinationPath;
@@ -35,6 +36,7 @@ class NotificationModel extends Equatable {
     required this.duration,
     this.isDismissible = true,
     this.sourceId,
+    this.targetProfile,
     this.destinationPath,
   });
 
@@ -46,6 +48,7 @@ class NotificationModel extends Equatable {
     Duration? duration,
     bool isDismissible = true,
     String? sourceId,
+    String? targetProfile,
     String? destinationPath,
   }) {
     return NotificationModel(
@@ -56,6 +59,7 @@ class NotificationModel extends Equatable {
       duration: duration ?? type.defaultDuration,
       isDismissible: isDismissible,
       sourceId: sourceId,
+      targetProfile: targetProfile,
       destinationPath: destinationPath,
     );
   }
@@ -69,6 +73,7 @@ class NotificationModel extends Equatable {
         duration,
         isDismissible,
         sourceId,
+        targetProfile,
         destinationPath,
       ];
 }

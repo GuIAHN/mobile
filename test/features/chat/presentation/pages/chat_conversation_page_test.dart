@@ -21,9 +21,86 @@ class _MockChatRepository extends Mock implements ChatRepository {}
 class _MockSocketService extends Mock implements SocketService {}
 
 void main() {
+  testWidgets('store reveals the buyer only after a confirmed detail response',
+      (tester) async {
+    final repository = _MockChatRepository();
+    when(() => repository.getRequestDetail(any(), role: UserRole.store))
+        .thenAnswer((_) async => const Left(NotFoundFailure()));
+    final socket = _MockSocketService();
+    final offers = StreamController<Map<String, dynamic>>.broadcast();
+    addTearDown(offers.close);
+    ChatConversation details(String status) => ChatConversation(
+          id: 'conversation-1',
+          threadId: 'request-1',
+          participantName: 'Taller El Motor',
+          lastMessage: '',
+          unreadCount: 0,
+          lastMessageAt: DateTime.utc(2026, 8, 24),
+          offerId: 'offer-1',
+          offerStatus: status,
+          hasQuote: true,
+          price: 125,
+        );
+    Either<Failure, ChatConversation> response = Right(details('SENT'));
+    when(() => repository.getConversationDetails('conversation-1'))
+        .thenAnswer((_) async => response);
+    when(() => repository.getMessages('conversation-1'))
+        .thenAnswer((_) async => Right([
+              ChatMessage(
+                  id: 'message-1',
+                  conversationId: 'conversation-1',
+                  senderId: 'buyer-1',
+                  senderName: 'Taller El Motor',
+                  isFromMe: false,
+                  content: '¿Tienes la pieza?',
+                  createdAt: DateTime.utc(2026, 8, 24)),
+            ]));
+    when(() => repository.markAsRead('conversation-1'))
+        .thenAnswer((_) async => const Right(null));
+    when(() => socket.onSearchMatched).thenAnswer((_) => const Stream.empty());
+    when(() => socket.onOfferUpdated).thenAnswer((_) => offers.stream);
+    when(() => socket.onNotification).thenAnswer((_) => const Stream.empty());
+    when(() => socket.onMessage).thenAnswer((_) => const Stream.empty());
+    when(() => socket.onReconnect).thenAnswer((_) => const Stream.empty());
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        currentRoleProvider.overrideWithValue(UserRole.store),
+        chatRepositoryProvider.overrideWithValue(repository),
+        socketServiceProvider.overrideWithValue(socket)
+      ],
+      child: const MaterialApp(
+          home: ChatConversationPage(conversationId: 'conversation-1')),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Taller El Motor'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Taller El Motor')), findsNothing);
+    expect(find.byKey(const Key('generic-buyer-avatar')), findsOneWidget);
+
+    // A realtime signal triggers a refetch, but cannot reveal identity while
+    // the persisted detail still reports SENT or that request fails.
+    offers.add({'offerId': 'offer-1', 'status': 'BOUGHT'});
+    await tester.pumpAndSettle();
+    expect(find.text('Taller El Motor'), findsNothing);
+    response = const Left(ServerFailure(message: 'No se pudo actualizar'));
+    offers.add({'offerId': 'offer-1', 'status': 'BOUGHT'});
+    await tester.pumpAndSettle();
+    expect(find.text('Taller El Motor'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Taller El Motor')), findsNothing);
+
+    response = Right(details('BOUGHT'));
+    offers.add({'offerId': 'offer-1', 'status': 'BOUGHT'});
+    await tester.pumpAndSettle();
+    expect(find.text('Taller El Motor'), findsOneWidget);
+    expect(find.byKey(const Key('generic-buyer-avatar')), findsNothing);
+    expect(tester.takeException(), isNull);
+  }, semanticsEnabled: true);
+
   testWidgets('submits delivery only once while the first request is pending',
       (tester) async {
     final repository = _MockChatRepository();
+    when(() => repository.getRequestDetail(any(), role: UserRole.store))
+        .thenAnswer((_) async => const Left(NotFoundFailure()));
     final socket = _MockSocketService();
     final delivery = Completer<Either<Failure, void>>();
     final details = ChatConversation(
@@ -94,6 +171,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final repository = _MockChatRepository();
+    when(() => repository.getRequestDetail(any(), role: UserRole.store))
+        .thenAnswer((_) async => const Left(NotFoundFailure()));
     final socket = _MockSocketService();
     final details = ChatConversation(
       id: 'conversation-1',
@@ -204,6 +283,8 @@ void main() {
   testWidgets('a sold request blocks quoting even if refreshed chat is stale',
       (tester) async {
     final repository = _MockChatRepository();
+    when(() => repository.getRequestDetail(any(), role: UserRole.store))
+        .thenAnswer((_) async => const Left(NotFoundFailure()));
     final socket = _MockSocketService();
     final details = ChatConversation(
       id: 'conversation-1',
@@ -249,10 +330,13 @@ void main() {
     when(() => repository.quoteOffer(
               offerId: any(named: 'offerId'),
               price: any(named: 'price'),
+              unitPrice: any(named: 'unitPrice'),
               updateDeliveryCost: any(named: 'updateDeliveryCost'),
               deliveryCost: any(named: 'deliveryCost'),
               brand: any(named: 'brand'),
               photoPath: any(named: 'photoPath'),
+              sparePhotoUrls: any(named: 'sparePhotoUrls'),
+              message: any(named: 'message'),
             ))
         .thenAnswer((_) async => const Left(RequestUnavailableFailure(
             RequestUnavailableReason.soldByAnotherStore)));
@@ -296,7 +380,10 @@ void main() {
     await tester.tap(find.text('ENVIAR OFERTA'));
     await tester.pumpAndSettle();
     expect(find.text('Esta solicitud ya fue vendida por otra tienda.'),
-        findsOneWidget);
+        findsWidgets);
+    await tester.ensureVisible(find.byKey(const Key('close-quote-sheet')));
+    await tester.tap(find.byKey(const Key('close-quote-sheet')));
+    await tester.pumpAndSettle();
     expect(find.text('Cotizar'), findsNothing);
     expect(find.text('Declinar'), findsNothing);
     expect(find.text('CONSULTA ABIERTA'), findsNothing);

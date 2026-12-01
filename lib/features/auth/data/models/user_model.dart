@@ -1,4 +1,5 @@
-import '../../domain/entities/user.dart';
+import 'account_profiles_model.dart';
+import '../../../../core/domain/entities/user.dart';
 import '../../../../core/domain/enums/account_status.dart';
 import '../../../../core/domain/enums/user_role.dart';
 import '../../../../core/data/models/user_car_model.dart';
@@ -14,6 +15,7 @@ class UserModel extends User {
     super.phone,
     super.description,
     super.role,
+    super.profiles,
     super.approved,
     super.accountStatus,
     super.deletionRequestedAt,
@@ -61,6 +63,10 @@ class UserModel extends User {
               ? (json['mechanicProfile'] as Map)['description'] as String?
               : null),
       role: UserRole.fromString(roleStr),
+      profiles: json['profiles'] is Map
+          ? AccountProfilesModel.fromJson(
+              Map<String, dynamic>.from(json['profiles'] as Map))
+          : null,
       approved: json['approved'] as bool? ?? true,
       accountStatus: json['accountStatus'] == null
           ? AccountStatus.active

@@ -11,9 +11,9 @@ import '../../../../core/utils/media_url.dart';
 import '../../../../core/utils/venezuelan_phone_number.dart';
 import '../../../../shared/widgets/app_phone_field.dart';
 import '../../../../shared/widgets/image_source_selector_sheet.dart';
-import '../../domain/entities/user.dart';
+import '../../../../core/domain/entities/user.dart';
 import '../providers/auth_provider.dart';
-import '../providers/auth_state.dart';
+import '../../../../core/session/auth_state.dart';
 
 class _RoleStyle {
   final String label;

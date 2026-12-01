@@ -452,8 +452,8 @@ Future<void> _openRequestLocationPicker() async {
     context,
     initialSelection: initialSelection,
     initialCenter: LatLng(
-      initialSelection?.latitude ?? 14.0723,
-      initialSelection?.longitude ?? -87.1921,
+      initialSelection?.latitude ?? 10.4806,
+      initialSelection?.longitude ?? -66.9036,
     ),
   );
   if (result != null && mounted) {

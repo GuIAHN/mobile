@@ -1,4 +1,7 @@
+import '../../../../core/domain/entities/store_seller.dart';
+import 'quoted_request.dart';
 import 'package:equatable/equatable.dart';
+
 import '../../../../core/domain/enums/service_type.dart';
 
 class ChatThread extends Equatable {
@@ -8,10 +11,20 @@ class ChatThread extends Equatable {
   final int unreadCount;
   final int conversationCount;
   final DateTime lastActivityAt;
+  final DateTime? createdAt;
   final bool isOpen;
   final String? clientName; // Nombre del creador (para vista de tienda)
   final String? clientId;
   final String? fotoUrl;
+  final List<String> photoUrls;
+  final int contentVersion;
+  final DateTime? contentUpdatedAt;
+  final int? quotedRequestVersion;
+  final QuotedRequest? quotedRequest;
+  final bool requestChangedSinceQuote;
+  final bool? canEditQuote;
+  final StoreSeller? seller;
+  final bool canChangeSeller;
 
   // Extra details for the UI
   final String? details;
@@ -37,6 +50,9 @@ class ChatThread extends Equatable {
   final String? offerId;
   final String? offerStatus;
   final double? offerPrice;
+  final int quantity;
+  final double? unitPrice;
+  final bool quantityAssumed;
   final double? deliveryCost;
   final double? totalCost;
   final String? conversationId;
@@ -64,10 +80,20 @@ class ChatThread extends Equatable {
     required this.unreadCount,
     required this.conversationCount,
     required this.lastActivityAt,
+    this.createdAt,
     this.isOpen = true,
     this.clientName,
     this.clientId,
     this.fotoUrl,
+    this.photoUrls = const [],
+    this.contentVersion = 1,
+    this.contentUpdatedAt,
+    this.quotedRequestVersion,
+    this.quotedRequest,
+    this.requestChangedSinceQuote = false,
+    this.canEditQuote,
+    this.seller,
+    this.canChangeSeller = false,
     this.details,
     this.partType,
     this.vehicleYear,
@@ -89,6 +115,9 @@ class ChatThread extends Equatable {
     this.offerId,
     this.offerStatus,
     this.offerPrice,
+    this.quantity = 1,
+    this.unitPrice,
+    this.quantityAssumed = false,
     this.deliveryCost,
     this.totalCost,
     this.conversationId,
@@ -107,6 +136,27 @@ class ChatThread extends Equatable {
     this.lastMessage,
   });
 
+  String? get coverPhotoUrl => photoUrls.isNotEmpty ? photoUrls.first : fotoUrl;
+
+  bool isEditableAt(DateTime now) =>
+      isOpen &&
+      !isExpired &&
+      !soldByAnotherStore &&
+      (expiresAt == null || expiresAt!.isAfter(now)) &&
+      !const ['BOUGHT', 'DELIVERED', 'CANCELLED']
+          .contains(offerStatus?.toUpperCase());
+
+  /// Request content is frozen by an active or fulfilled purchase. A cancelled
+  /// purchase only permits editing if the API also reports the request OPEN.
+  bool canEditRequestAt(DateTime now,
+          {Iterable<String?> knownOfferStatuses = const []}) =>
+      isOpen &&
+      !isExpired &&
+      !soldByAnotherStore &&
+      (expiresAt == null || expiresAt!.isAfter(now)) &&
+      ![offerStatus, ...knownOfferStatuses].any((status) =>
+          const ['BOUGHT', 'DELIVERED'].contains(status?.toUpperCase()));
+
   /// Una consulta ya abrió una conversación, pero todavía no constituye una
   /// cotización. Se toleran las tres señales que el API ha usado para este
   /// estado para evitar que la UI la presente como una oferta enviada.
@@ -122,16 +172,26 @@ class ChatThread extends Equatable {
 
   @override
   List<Object?> get props => [
+        seller,
+        canChangeSeller,
         id,
         title,
         requestType,
         unreadCount,
         conversationCount,
         lastActivityAt,
+        createdAt,
         isOpen,
         clientName,
         clientId,
         fotoUrl,
+        photoUrls,
+        contentVersion,
+        contentUpdatedAt,
+        quotedRequestVersion,
+        quotedRequest,
+        requestChangedSinceQuote,
+        canEditQuote,
         details,
         partType,
         vehicleYear,
@@ -153,6 +213,9 @@ class ChatThread extends Equatable {
         offerId,
         offerStatus,
         offerPrice,
+        quantity,
+        unitPrice,
+        quantityAssumed,
         deliveryCost,
         totalCost,
         conversationId,

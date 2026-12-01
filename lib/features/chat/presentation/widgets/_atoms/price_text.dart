@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../../core/utils/formatters.dart';
-import 'card_tokens.dart';
+import '../../../../../shared/widgets/card_tokens.dart';
 
 /// Texto de precio único para las cards.
 ///
@@ -29,7 +29,8 @@ class PriceText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String text = amount != null ? Formatters.currency(amount!) : fallback;
+    final String text =
+        amount != null ? Formatters.currency(amount!) : fallback;
 
     return Text(
       text,

@@ -1,8 +1,8 @@
 import 'package:dartz/dartz.dart';
 import '../../../../core/error/failures.dart';
-import '../entities/brand.dart';
-import '../entities/car_model.dart';
-import '../entities/user_car.dart';
+import '../../../../core/domain/entities/brand.dart';
+import '../../../../core/domain/entities/car_model.dart';
+import '../../../../core/domain/entities/user_car.dart';
 
 /// Repository contract for brands, models, and vehicle garage.
 abstract class VehicleRepository {

@@ -21,7 +21,7 @@ Al abrir el selector, el origen se resolverá en este orden:
 1. Selección ya confirmada dentro de la solicitud actual.
 2. Posición GPS activa en `userLocationProvider`.
 3. Última ubicación persistida en `authProvider.user`.
-4. Centro de respaldo actual en Tegucigalpa.
+4. Centro de respaldo actual en Caracas.
 
 La ubicación de perfil se convertirá en una selección confirmable con origen
 `profile`. El mapa abrirá centrado en ella, el CTA quedará disponible y la UI

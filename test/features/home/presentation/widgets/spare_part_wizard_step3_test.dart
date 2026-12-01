@@ -1,7 +1,8 @@
+import 'package:guiautomotriz_mobile/shared/photos/request_photos_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guiautomotriz_mobile/core/domain/enums/part_type.dart';
-import 'package:guiautomotriz_mobile/features/catalog/domain/entities/category.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/domain/entities/category.dart';
 import 'package:guiautomotriz_mobile/shared/location/domain/entities/request_location_selection.dart';
 import 'package:guiautomotriz_mobile/features/home/presentation/widgets/spare_part_wizard/spare_part_wizard_page.dart';
 
@@ -19,10 +20,10 @@ Widget _testApp({
         selectedSubcategory: selectedSubcategory,
         selectedPartType: selectedPartType,
         detailsController: detailsController ?? TextEditingController(),
-        selectedImagePath: null,
+        photosController: RequestPhotosController(
+            (_) async => 'https://example.com/photo.jpg'),
         requestLocation: selection,
         onLocationTap: () {},
-        onImagePicked: (_) {},
       ),
     ),
   );

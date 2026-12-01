@@ -19,7 +19,7 @@ class DioClient {
   final Ref _ref;
   late final Dio _dio;
 
-  DioClient(this._ref) {
+  DioClient(this._ref, {int? profileEpoch}) {
     _dio = Dio(
       BaseOptions(
         baseUrl: AppConfig.apiBaseUrl,
@@ -28,6 +28,7 @@ class DioClient {
         receiveTimeout:
             const Duration(milliseconds: AppConfig.receiveTimeoutMs),
         sendTimeout: const Duration(milliseconds: AppConfig.sendTimeoutMs),
+        extra: {if (profileEpoch != null) 'profileEpoch': profileEpoch},
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -135,12 +136,14 @@ class DioClient {
     if (data is Map<String, dynamic>) {
       return data;
     }
-    throw Exception('Error al subir avatar: la respuesta no contiene el perfil actualizado');
+    throw Exception(
+        'Error al subir avatar: la respuesta no contiene el perfil actualizado');
   }
 
   /// Construye el `FormData` multipart con el campo `file` a partir de un
   /// path local (móvil) o de bytes en memoria (Web).
-  Future<FormData> _buildImageFormData(String filePath, {Uint8List? bytes}) async {
+  Future<FormData> _buildImageFormData(String filePath,
+      {Uint8List? bytes}) async {
     final rawFileName = filePath.split('/').last.split('\\').last;
     final String fileName =
         rawFileName.isEmpty || rawFileName.startsWith('blob:')

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
+// import 'package:google_fonts/google_fonts.dart'; // Reactivar con los horarios.
 
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_spacing.dart';
@@ -15,7 +15,7 @@ import '../../providers/home_providers.dart';
 import '../icon_mapper.dart';
 import '../provider_photo.dart';
 import '../../../../../shared/widgets/section_header.dart';
-import '../../../../chat/presentation/widgets/_atoms/card_tokens.dart';
+import '../../../../../shared/widgets/card_tokens.dart';
 
 const double _providerCardRadius = AppSpacing.radiusLg;
 const double _sectionHorizontalInset = AppSpacing.xl;
@@ -31,14 +31,17 @@ const Duration _providerDiscoveryReturnDuration = Duration(milliseconds: 450);
 double _providerCardHeight(
   BuildContext context,
   ServiceType serviceType,
-  double cardWidth,
-) {
+  double cardWidth, {
+  bool hasProfessionalLevel = false,
+}) {
   final scaler = MediaQuery.textScalerOf(context);
   final scale = scaler.scale(14) / 14;
   final normalizedScale = (scale - 1).clamp(0.0, 1.0);
 
   return switch (serviceType) {
-    ServiceType.mechanic => _mechanicCardBaseHeight + normalizedScale * 140,
+    ServiceType.mechanic => _mechanicCardBaseHeight +
+        (hasProfessionalLevel ? 24 : 0) +
+        normalizedScale * (hasProfessionalLevel ? 164 : 140),
     ServiceType.workshops =>
       cardWidth * 9 / 16 + _workshopDetailsBaseHeight + normalizedScale * 100,
     ServiceType.spareParts ||
@@ -87,7 +90,9 @@ class TopProvidersSection extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         AnimatedSwitcher(
-          duration: const Duration(milliseconds: 260),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 260),
           switchInCurve: Curves.easeOut,
           switchOutCurve: Curves.easeIn,
           child: KeyedSubtree(
@@ -220,8 +225,10 @@ class _ProviderSequenceState extends State<_ProviderSequence> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final cardWidth = _providerCardWidth(constraints.maxWidth);
-          final cardHeight =
-              _providerCardHeight(context, widget.serviceType, cardWidth);
+          final cardHeight = _providerCardHeight(
+              context, widget.serviceType, cardWidth,
+              hasProfessionalLevel:
+                  widget.items.any((item) => item.level != null));
           return SizedBox(
             height: cardHeight,
             child: NotificationListener<ScrollNotification>(
@@ -268,10 +275,16 @@ class _ProviderCard extends StatelessWidget {
 
     switch (item.type) {
       case ServiceType.mechanic:
-        context.push(RouteNames.mechanicDetailPath(item.id!));
+        context.push(
+          RouteNames.mechanicDetailPath(item.id!),
+          extra: item.distanceKm,
+        );
         break;
       case ServiceType.workshops:
-        context.push(RouteNames.workshopDetailPath(item.id!));
+        context.push(
+          RouteNames.workshopDetailPath(item.id!),
+          extra: item.distanceKm,
+        );
         break;
       case ServiceType.spareParts:
       case ServiceType.storeDashboard:
@@ -406,12 +419,18 @@ class _MechanicProviderBody extends StatelessWidget {
                   style: CardTokens.title.copyWith(fontSize: 15),
                 ),
                 const SizedBox(height: CardTokens.tight),
+                if (item.level != null)
+                  Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(item.level!.label,
+                          style: CardTokens.metaStrong)),
                 _RatingSummary(item: item, fillAvailableWidth: true),
                 const SizedBox(height: 2),
                 _DistanceSummary(item: item, fillAvailableWidth: true),
                 const SizedBox(height: CardTokens.gap),
-                _AvailabilityLine(isOpen: item.isOpen),
-                const SizedBox(height: 6),
+                // Horarios desactivados temporalmente hasta su actualización.
+                // _AvailabilityLine(isOpen: item.isOpen),
+                // const SizedBox(height: 6),
                 _SpecialtyText(item: item),
               ],
             ),
@@ -433,6 +452,7 @@ class _RatingSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (item.reviews <= 0) return Text('Sin reseñas', style: CardTokens.meta);
     final reviews = Text(
       item.reviews > 0 ? '${item.reviews} reseñas' : 'Sin reseñas',
       maxLines: 1,
@@ -546,18 +566,19 @@ class _WorkshopProviderMedia extends StatelessWidget {
               fallback: fallback,
             ),
           ),
-          Positioned(
-            left: 12,
-            right: 12,
-            bottom: 10,
-            child: Align(
-              alignment: Alignment.bottomLeft,
-              child: _AvailabilityPill(
-                key: Key('top-provider-availability-$id'),
-                isOpen: item.isOpen,
-              ),
-            ),
-          ),
+          // Horarios desactivados temporalmente hasta su actualización.
+          // Positioned(
+          //   left: 12,
+          //   right: 12,
+          //   bottom: 10,
+          //   child: Align(
+          //     alignment: Alignment.bottomLeft,
+          //     child: _AvailabilityPill(
+          //       key: Key('top-provider-availability-$id'),
+          //       isOpen: item.isOpen,
+          //     ),
+          //   ),
+          // ),
         ],
       ),
     );
@@ -646,6 +667,8 @@ class _ProviderFallback extends StatelessWidget {
   }
 }
 
+// Componentes de horario reservados para la próxima actualización.
+/*
 class _AvailabilityPill extends StatelessWidget {
   final bool? isOpen;
 
@@ -706,6 +729,8 @@ class _AvailabilityLine extends StatelessWidget {
     );
   }
 }
+
+*/
 
 class _SectionStateCard extends StatelessWidget {
   final String message;

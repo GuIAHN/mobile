@@ -1,3 +1,6 @@
+import '../../../../shared/refresh/app_data_refresh.dart';
+import '../../../../core/theme/offer_status_visuals.dart';
+import '../../../../core/theme/app_typography.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -8,12 +11,12 @@ import '../../../../core/utils/extensions.dart';
 import '../../../../shared/utils/subcategory_presentation.dart';
 import '../../domain/entities/chat_thread.dart';
 import '../../domain/entities/non_delivery_reason.dart';
-import '../../../reports/presentation/providers/reports_provider.dart';
 import '../providers/chat_providers.dart';
+import '../../../../shared/utils/buyer_identity.dart';
 import 'decline_match_dialog.dart';
 import 'non_delivery_dialog.dart';
 import '_atoms/card_shell.dart';
-import '_atoms/card_tokens.dart';
+import '../../../../shared/widgets/card_tokens.dart';
 import '_atoms/status_badge.dart';
 import '_atoms/meta_line.dart';
 import '_atoms/price_text.dart';
@@ -65,7 +68,9 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
           if (mounted) {
             ref.invalidate(storeSalesRequestsProvider);
             ref.invalidate(storeRequestsByStatusProvider);
-            ref.invalidate(storeDashboardProvider);
+            ref
+                .read(appDataRefreshProvider.notifier)
+                .refresh({AppDataArea.salesMetrics});
           }
         },
       );
@@ -98,7 +103,9 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
         (_) {
           ref.invalidate(storeSalesRequestsProvider);
           ref.invalidate(storeRequestsByStatusProvider);
-          ref.invalidate(storeDashboardProvider);
+          ref
+              .read(appDataRefreshProvider.notifier)
+              .refresh({AppDataArea.salesMetrics});
         },
       );
     } finally {
@@ -128,7 +135,9 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
         (_) {
           ref.invalidate(storeSalesRequestsProvider);
           ref.invalidate(storeRequestsByStatusProvider);
-          ref.invalidate(storeDashboardProvider);
+          ref
+              .read(appDataRefreshProvider.notifier)
+              .refresh({AppDataArea.salesMetrics});
         },
       );
     } finally {
@@ -152,7 +161,9 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
         (_) {
           ref.invalidate(storeSalesRequestsProvider);
           ref.invalidate(storeRequestsByStatusProvider);
-          ref.invalidate(storeDashboardProvider);
+          ref
+              .read(appDataRefreshProvider.notifier)
+              .refresh({AppDataArea.salesMetrics});
         },
       );
     } finally {
@@ -171,6 +182,8 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
   @override
   Widget build(BuildContext context) {
     final thread = widget.thread;
+    final buyerName =
+        BuyerIdentity.displayName(thread.clientName, thread.offerStatus);
     final subcategoryLabel = presentSubcategoryPath(
       categoryName: thread.categoryName,
       subcategoryName: thread.subcategory,
@@ -233,7 +246,7 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
     }
 
     final semanticLabel = StringBuffer(
-      'Solicitud de ${thread.clientName ?? "cliente"}, ${thread.title}',
+      'Solicitud de $buyerName, ${thread.title}',
     );
     if (thread.subcategory != null) {
       semanticLabel.write(', $subcategoryLabel');
@@ -297,12 +310,20 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
           ),
           const SizedBox(height: CardTokens.blockGap),
 
+          if (thread.hasOffer) ...[
+            Text(
+                thread.seller == null
+                    ? 'Vendedor: Tienda'
+                    : 'Vendedor: ${thread.seller!.name}${thread.seller!.deleted ? ' · Eliminado' : ''}',
+                style: AppTypography.meta),
+            const SizedBox(height: 8),
+          ],
           // ── Zona 2: miniatura + identidad de la solicitud ────────────────
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               CardThumb(
-                url: thread.fotoUrl,
+                url: thread.coverPhotoUrl,
                 vehicleType: thread.vehicleType,
               ),
               const SizedBox(width: 12),
@@ -346,8 +367,7 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
           // ── Zona 3: contexto del cliente ─────────────────────────────────
           MetaLine(
             items: [
-              MetaItem(thread.clientName ?? 'Cliente',
-                  icon: Icons.person_outline_rounded),
+              MetaItem(buyerName, icon: Icons.person_outline_rounded),
               if (thread.distance != null)
                 MetaItem(
                   '${thread.distance!.toStringAsFixed(1)} km',

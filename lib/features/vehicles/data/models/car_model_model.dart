@@ -1,4 +1,4 @@
-import '../../domain/entities/car_model.dart';
+import '../../../../core/domain/entities/car_model.dart';
 
 /// Vehicle model data model with JSON support.
 class CarModelModel extends CarModel {

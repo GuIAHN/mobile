@@ -1,3 +1,5 @@
+import 'package:guiautomotriz_mobile/features/auth/presentation/widgets/account_profiles_card.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/account_profiles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,25 +8,25 @@ import 'package:guiautomotriz_mobile/core/domain/enums/account_status.dart';
 import 'package:guiautomotriz_mobile/core/domain/enums/user_role.dart';
 import 'package:guiautomotriz_mobile/core/router/route_names.dart';
 import 'package:guiautomotriz_mobile/core/storage/secure_storage.dart';
-import 'package:guiautomotriz_mobile/features/auth/domain/entities/user.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/user.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/repositories/auth_repository.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/login_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/register_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/update_profile_usecase.dart';
 import 'package:guiautomotriz_mobile/features/auth/domain/usecases/upload_avatar_usecase.dart';
-import 'package:guiautomotriz_mobile/features/auth/presentation/pages/profile_tab.dart';
+import 'package:guiautomotriz_mobile/core/composition/account_profile_page.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/providers/auth_provider.dart';
-import 'package:guiautomotriz_mobile/features/auth/presentation/providers/auth_state.dart';
+import 'package:guiautomotriz_mobile/core/session/auth_state.dart';
 import 'package:guiautomotriz_mobile/features/auth/presentation/widgets/profile_header.dart';
-import 'package:guiautomotriz_mobile/features/catalog/domain/entities/specialty.dart';
+import 'package:guiautomotriz_mobile/shared/catalog/domain/entities/specialty.dart';
 import 'package:guiautomotriz_mobile/features/provider_profile/domain/entities/store_catalog.dart';
 import 'package:guiautomotriz_mobile/features/provider_profile/presentation/providers/provider_profile_providers.dart';
 import 'package:guiautomotriz_mobile/features/provider_profile/presentation/widgets/provider_location_card.dart';
 import 'package:guiautomotriz_mobile/features/provider_profile/presentation/widgets/provider_specialties_card.dart';
-import 'package:guiautomotriz_mobile/features/reviews/domain/entities/pending_review.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/pending_review.dart';
 import 'package:guiautomotriz_mobile/features/reviews/presentation/providers/reviews_providers.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/domain/entities/user_car.dart';
-import 'package:guiautomotriz_mobile/features/vehicles/presentation/providers/vehicle_providers.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/user_car.dart';
+import 'package:guiautomotriz_mobile/shared/vehicles/presentation/providers/vehicle_providers.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockAuthRepository extends Mock implements AuthRepository {}
@@ -66,6 +68,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          accountProfilesSummaryProvider
+              .overrideWith((ref) async => const AccountProfiles()),
           authProvider.overrideWith((ref) => _TestAuthNotifier(user)),
           userCarsProvider.overrideWith((ref) async => const []),
           pendingReviewsProvider.overrideWith((ref) async => const []),
@@ -93,6 +97,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          accountProfilesSummaryProvider
+              .overrideWith((ref) async => const AccountProfiles()),
           authProvider.overrideWith((ref) => _TestAuthNotifier(user)),
         ],
         child: const MaterialApp(home: Scaffold(body: ProfileTab())),
@@ -117,6 +123,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          accountProfilesSummaryProvider
+              .overrideWith((ref) async => const AccountProfiles()),
           authProvider.overrideWith((ref) => _TestAuthNotifier(user)),
           userCarsProvider.overrideWith((ref) async => const []),
           pendingReviewsProvider.overrideWith((ref) async => const []),
@@ -156,6 +164,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          accountProfilesSummaryProvider
+              .overrideWith((ref) async => const AccountProfiles()),
           authProvider.overrideWith((ref) => _TestAuthNotifier(user)),
           providerSpecialtiesProvider.overrideWith((ref) async => const []),
         ],
@@ -196,6 +206,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          accountProfilesSummaryProvider
+              .overrideWith((ref) async => const AccountProfiles()),
           authProvider.overrideWith((ref) => _TestAuthNotifier(user)),
           userCarsProvider.overrideWith((ref) async => const []),
           pendingReviewsProvider.overrideWith((ref) async => const []),
@@ -223,6 +235,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          accountProfilesSummaryProvider
+              .overrideWith((ref) async => const AccountProfiles()),
           authProvider.overrideWith((ref) => _TestAuthNotifier(user)),
           userCarsProvider.overrideWith((ref) async => const []),
           pendingReviewsProvider.overrideWith(
@@ -251,6 +265,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          accountProfilesSummaryProvider
+              .overrideWith((ref) async => const AccountProfiles()),
           authProvider.overrideWith(
             (ref) => _TestAuthNotifier.withState(
               const AuthState(status: AuthStatus.loading),
@@ -268,6 +284,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          accountProfilesSummaryProvider
+              .overrideWith((ref) async => const AccountProfiles()),
           authProvider.overrideWith(
             (ref) => _TestAuthNotifier.withState(
               const AuthState(
@@ -300,6 +318,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          accountProfilesSummaryProvider
+              .overrideWith((ref) async => const AccountProfiles()),
           authProvider.overrideWith((ref) => _TestAuthNotifier(user)),
           userCarsProvider.overrideWith((ref) async => const []),
           pendingReviewsProvider.overrideWith((ref) async => const []),
@@ -335,6 +355,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          accountProfilesSummaryProvider
+              .overrideWith((ref) async => const AccountProfiles()),
           authProvider.overrideWith((ref) => _TestAuthNotifier(user)),
           userCarsProvider.overrideWith((ref) async => const []),
           pendingReviewsProvider.overrideWith(
@@ -374,13 +396,15 @@ void main() {
       id: 'consumer-1',
       email: 'consumer@gmail.com',
       name: 'Usuario Consumidor',
-      phone: '+504 9999 1111',
+      phone: '+58 9999 1111',
       role: UserRole.consumer,
     );
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          accountProfilesSummaryProvider
+              .overrideWith((ref) async => const AccountProfiles()),
           authProvider.overrideWith((ref) => _TestAuthNotifier(user)),
           userCarsProvider.overrideWith((ref) async => const []),
           pendingReviewsProvider.overrideWith((ref) async => const []),
@@ -403,7 +427,7 @@ void main() {
 
     expect(nameTop, lessThan(contactTop));
     expect(contactTop, lessThan(accountTop));
-    expect(find.text('+504 9999 1111'), findsOneWidget);
+    expect(find.text('+58 9999 1111'), findsOneWidget);
     expect(find.text('consumer@gmail.com'), findsOneWidget);
     expect(find.text('CONSUMIDOR'), findsOneWidget);
   });
@@ -420,7 +444,7 @@ void main() {
       id: 'consumer-1',
       email: 'usuario.con.correo.extenso@example.com',
       name: 'Usuario con nombre completo extenso',
-      phone: '+50499991111',
+      phone: '+5899991111',
       role: UserRole.consumer,
     );
 
@@ -429,6 +453,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            accountProfilesSummaryProvider
+                .overrideWith((ref) async => const AccountProfiles()),
             authProvider.overrideWith((ref) => _TestAuthNotifier(user)),
             userCarsProvider.overrideWith((ref) async => const []),
             pendingReviewsProvider.overrideWith((ref) async => const []),
@@ -482,7 +508,7 @@ void main() {
       id: 'consumer-android',
       email: 'consumer.pixel@example.com',
       name: 'Usuario Android',
-      phone: '+504 9999 1111',
+      phone: '+58 9999 1111',
       role: UserRole.consumer,
     );
     const car = UserCar(
@@ -507,6 +533,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            accountProfilesSummaryProvider
+                .overrideWith((ref) async => const AccountProfiles()),
             authProvider.overrideWith((ref) => _TestAuthNotifier(user)),
             userCarsProvider.overrideWith((ref) async => const [car]),
             pendingReviewsProvider.overrideWith((ref) async => const []),
@@ -589,6 +617,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          accountProfilesSummaryProvider
+              .overrideWith((ref) async => const AccountProfiles()),
           authProvider.overrideWith((ref) => _TestAuthNotifier(mechanic)),
           providerSpecialtiesProvider.overrideWith(
             (ref) async => const [
@@ -614,6 +644,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          accountProfilesSummaryProvider
+              .overrideWith((ref) async => const AccountProfiles()),
           authProvider.overrideWith((ref) => _TestAuthNotifier(store)),
         ],
         child: const MaterialApp(home: Scaffold(body: ProfileTab())),
@@ -633,6 +665,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          accountProfilesSummaryProvider
+              .overrideWith((ref) async => const AccountProfiles()),
           authProvider.overrideWith((ref) => _TestAuthNotifier(workshop)),
           providerSpecialtiesProvider.overrideWith(
             (ref) async => const <Specialty>[],
@@ -665,6 +699,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            accountProfilesSummaryProvider
+                .overrideWith((ref) async => const AccountProfiles()),
             authProvider.overrideWith((ref) => _TestAuthNotifier(user)),
             if (role == UserRole.workshop || role == UserRole.mechanic)
               providerSpecialtiesProvider.overrideWith(
@@ -725,6 +761,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          accountProfilesSummaryProvider
+              .overrideWith((ref) async => const AccountProfiles()),
           authProvider.overrideWith((ref) => _TestAuthNotifier(mechanic)),
           providerSpecialtiesProvider.overrideWith((ref) async => const []),
         ],
@@ -768,6 +806,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            accountProfilesSummaryProvider
+                .overrideWith((ref) async => const AccountProfiles()),
             authProvider.overrideWith((ref) => _TestAuthNotifier(user)),
             if (role != UserRole.store)
               providerSpecialtiesProvider.overrideWith(

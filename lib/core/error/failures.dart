@@ -1,5 +1,50 @@
 import 'package:equatable/equatable.dart';
 
+class UploadRateLimitedFailure extends Failure {
+  const UploadRateLimitedFailure()
+      : super(
+            code: 429,
+            message:
+                'Alcanzaste el límite de 60 fotos por hora. Espera antes de reintentar; las fotos que ya cargaste se conservan.');
+}
+
+class RequestNotEditableFailure extends Failure {
+  const RequestNotEditableFailure()
+      : super(
+            message:
+                'Esta solicitud ya no se puede editar: venció o fue cerrada.',
+            code: 409);
+}
+
+class OfferPriceChangedFailure extends Failure {
+  final double? totalCost;
+
+  const OfferPriceChangedFailure({this.totalCost})
+      : super(
+            message:
+                'La oferta cambió de precio. Revisa el total actualizado y confirma de nuevo.',
+            code: 409);
+
+  @override
+  List<Object?> get props => [...super.props, totalCost];
+}
+
+class RequestPhotoHistoryFullFailure extends Failure {
+  const RequestPhotoHistoryFullFailure()
+      : super(
+            message:
+                'Esta solicitud alcanzó el límite de 20 fotos distintas, incluidas las retiradas. Quita las fotos nuevas o restaura una de las que retiraste en esta edición. Eliminar fotos no libera espacio en el historial.',
+            code: 422);
+}
+
+class RequestPhotosUnavailableFailure extends Failure {
+  const RequestPhotosUnavailableFailure()
+      : super(
+            message:
+                'Una o más fotos ya no están disponibles. Vuelve a cargarlas o elimínalas para continuar.',
+            code: 422);
+}
+
 /// Jerarquía de fallos del dominio.
 /// Usado con `Either<Failure, T>` de dartz.
 /// Las clases de Failure NO conocen Dio ni HTTP — son puro dominio.
@@ -111,4 +156,21 @@ class SocialNotRegisteredFailure extends Failure {
 
   @override
   List<Object?> get props => [message, code, email, name, sub];
+}
+
+enum SellerFailureReason { nameTaken, limitReached, notAvailable, locked }
+
+class SellerFailure extends Failure {
+  const SellerFailure(this.reason)
+      : super(
+            message: reason == SellerFailureReason.nameTaken
+                ? 'Ya tienes un vendedor con ese nombre.'
+                : reason == SellerFailureReason.limitReached
+                    ? 'Puedes tener hasta 50 vendedores activos.'
+                    : reason == SellerFailureReason.locked
+                        ? 'La compra ya se realizó. No puedes cambiar el vendedor.'
+                        : 'Este vendedor ya no está disponible. Selecciona otro en Perfil → Vendedores o continúa sin vendedor.');
+  final SellerFailureReason reason;
+  @override
+  List<Object?> get props => [...super.props, reason];
 }

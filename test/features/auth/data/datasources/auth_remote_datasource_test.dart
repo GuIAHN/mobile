@@ -216,8 +216,8 @@ void main() {
     final datasource = AuthRemoteDataSource(client);
     const payload = {
       'location': {
-        'lat': 14.0723,
-        'lon': -87.1921,
+        'lat': 10.4806,
+        'lon': -66.9036,
       },
     };
 
@@ -240,8 +240,8 @@ void main() {
     );
 
     final user = await datasource.updateProfile(
-      latitude: 14.0723,
-      longitude: -87.1921,
+      latitude: 10.4806,
+      longitude: -66.9036,
     );
 
     expect(user.id, 'store-1');
@@ -331,7 +331,7 @@ void main() {
       phone: '99999999',
       latitude: 10.4806,
       longitude: -66.9036,
-      address: 'Tegucigalpa',
+      address: 'Caracas',
       rif: 'J123456789',
       coverage: const StoreCoverageConfig(
         servesAllBrands: false,

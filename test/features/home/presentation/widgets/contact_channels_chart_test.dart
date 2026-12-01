@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guiautomotriz_mobile/core/theme/app_colors.dart';
 import 'package:guiautomotriz_mobile/core/theme/app_icons.dart';
-import 'package:guiautomotriz_mobile/features/home/presentation/widgets/provider_dashboard/contact_channels_chart.dart';
+import 'package:guiautomotriz_mobile/features/reports/presentation/widgets/provider_dashboard/contact_channels_chart.dart';
 
 void main() {
   const channels = [

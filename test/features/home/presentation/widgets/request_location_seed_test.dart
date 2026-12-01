@@ -15,8 +15,8 @@ void main() {
       requestSelection: request,
       gpsLatitude: 10.4806,
       gpsLongitude: -66.9036,
-      profileLatitude: 14.0723,
-      profileLongitude: -87.1921,
+      profileLatitude: 10.4806,
+      profileLongitude: -66.9036,
     );
 
     expect(seed.selection, same(request));
@@ -27,8 +27,8 @@ void main() {
     final seed = resolveRequestLocationSeed(
       gpsLatitude: 10.4806,
       gpsLongitude: -66.9036,
-      profileLatitude: 14.0723,
-      profileLongitude: -87.1921,
+      profileLatitude: 10.4806,
+      profileLongitude: -66.9036,
     );
 
     expect(seed.selection?.source, RequestLocationSource.gps);
@@ -37,16 +37,16 @@ void main() {
 
   test('uses the saved profile location when GPS is unavailable', () {
     final seed = resolveRequestLocationSeed(
-      profileLatitude: 14.0723,
-      profileLongitude: -87.1921,
+      profileLatitude: 10.4806,
+      profileLongitude: -66.9036,
     );
 
     expect(seed.selection?.source, RequestLocationSource.profile);
-    expect(seed.center, const LatLng(14.0723, -87.1921));
+    expect(seed.center, const LatLng(10.4806, -66.9036));
   });
 
   test('rejects incomplete, non-finite, and out-of-range coordinates', () {
-    const fallback = LatLng(14.0723, -87.1921);
+    const fallback = LatLng(10.4806, -66.9036);
     final cases = <({double? latitude, double? longitude})>[
       (latitude: 10, longitude: null),
       (latitude: double.nan, longitude: -66),

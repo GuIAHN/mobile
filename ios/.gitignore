@@ -27,6 +27,7 @@ Flutter/flutter_export_environment.sh
 ServiceDefinitions.json
 Runner/GeneratedPluginRegistrant.*
 Flutter/GoogleMapsSecrets.xcconfig
+Flutter/MetaAppEventsSecrets.xcconfig
 
 # Exceptions to above rules.
 !default.mode1v3

@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+
 import '../../../../core/error/failures.dart';
 import '../entities/chat_threads_result.dart';
 import '../entities/chat_thread.dart';
@@ -22,36 +23,46 @@ abstract class ChatRepository {
   Future<Either<Failure, List<ChatConversation>>> getConversations(
       String threadId);
 
-  Future<Either<Failure, List<ChatMessage>>> getMessages(String conversationId);
+  Future<Either<Failure, List<ChatMessage>>> getMessages(String conversationId,
+      {DateTime? before, int limit = 30});
 
   Future<Either<Failure, ChatMessage?>> getLatestMessage(String conversationId);
 
   Future<Either<Failure, ChatConversation>> createQuote({
     required String threadId,
+    String? sellerId,
     String? searchMatchId,
     double? price,
+    double? unitPrice,
     double? deliveryCost,
     String? brand,
     String? photoPath,
+    List<String>? sparePhotoUrls,
+    String? message,
   });
 
   Future<Either<Failure, void>> quoteOffer({
     required String offerId,
-    required double price,
+    double? price,
+    double? unitPrice,
     required bool updateDeliveryCost,
     double? deliveryCost,
     String? brand,
     String? photoPath,
+    List<String>? sparePhotoUrls,
+    String? message,
   });
 
   Future<Either<Failure, String>> startChatFromOffer(String offerId);
 
-  Future<Either<Failure, List<ChatConversation>>> getMyConversations();
+  Future<Either<Failure, List<ChatConversation>>> getMyConversations(
+      {int page = 1, int pageSize = 20});
 
   Future<Either<Failure, ChatConversation>> getConversationDetails(
       String conversationId);
 
-  Future<Either<Failure, void>> buyOffer(String offerId);
+  Future<Either<Failure, void>> buyOffer(String offerId,
+      {required double expectedTotal});
 
   Future<Either<Failure, void>> deliverOffer(String offerId);
 
