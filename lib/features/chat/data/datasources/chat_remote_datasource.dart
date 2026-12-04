@@ -2,6 +2,9 @@ import '../../../../core/data/models/store_seller_model.dart';
 import '../../../../core/utils/offer_photo_urls.dart';
 import '../models/quoted_request_model.dart';
 import '../../../../core/utils/request_photo_urls.dart';
+import 'package:dio/dio.dart';
+import '../../../../core/error/exceptions.dart';
+import '../../../../core/network/interceptors/logging_interceptor.dart';
 import '../../../../core/network/page_metadata.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/network/api_endpoints.dart';
@@ -99,6 +102,28 @@ class ChatRemoteDataSource {
     return role == UserRole.store
         ? _storeThreadFromJson(json)
         : _consumerThreadFromJson(json);
+  }
+
+  Future<Uri> enableRequestSharing(String requestId) async {
+    final response = await _dioClient.put(
+      ApiEndpoints.searchShare(requestId),
+      options: Options(extra: {LoggingInterceptor.sensitiveResponse: true}),
+    );
+    final value = response.data;
+    final uri = value is Map && value['url'] is String
+        ? Uri.tryParse(value['url'] as String)
+        : null;
+    if (uri == null ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty ||
+        (uri.scheme != 'https' && uri.scheme != 'http')) {
+      throw const ParseException(message: 'Enlace de solicitud inválido');
+    }
+    return uri;
+  }
+
+  Future<void> revokeRequestSharing(String requestId) async {
+    await _dioClient.delete(ApiEndpoints.searchShare(requestId));
   }
 
   ChatThreadModel _storeThreadFromJson(Map<String, dynamic> json) {
@@ -229,6 +254,7 @@ class ChatRemoteDataSource {
         (json['lastMessageAt'] ?? json['createdAt']).toString(),
       ),
       isOpen: json['status'] == 'OPEN',
+      isShared: json['isShared'] == true,
       clientId: json['consumerId']?.toString(),
       fotoUrl: json['photoUrl']?.toString(),
       photoUrls: requestPhotoUrls(json),

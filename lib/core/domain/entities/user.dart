@@ -102,6 +102,12 @@ class User extends Equatable {
     );
   }
 
+  bool get canShareSearchRequests =>
+      (role.isMechanic || role.isWorkshop) &&
+      approved &&
+      accountStatus == AccountStatus.active &&
+      deletionRequestedAt == null;
+
   bool get isPendingDeletion => accountStatus == AccountStatus.pendingDeletion;
 
   bool get requiresDeletionPassword =>

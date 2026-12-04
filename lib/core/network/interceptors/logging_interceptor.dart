@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 /// Interceptor de logging para peticiones y respuestas HTTP.
 /// Solo activo en entornos no productivos (ver [AppConfig.enableLogging]).
 class LoggingInterceptor extends Interceptor {
+  static const sensitiveResponse = 'sensitiveResponse';
+
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     debugPrint('┌─────── 🌐 REQUEST ───────────────────────────────');
@@ -23,7 +25,9 @@ class LoggingInterceptor extends Interceptor {
   void onResponse(Response response, ResponseInterceptorHandler handler) {
     debugPrint('┌─────── ✅ RESPONSE ──────────────────────────────');
     debugPrint('│ ${response.statusCode} ${response.requestOptions.uri}');
-    debugPrint('│ Data: ${response.data}');
+    if (response.requestOptions.extra[sensitiveResponse] != true) {
+      debugPrint('│ Data: ${response.data}');
+    }
     debugPrint('└──────────────────────────────────────────────────');
     handler.next(response);
   }
@@ -34,7 +38,8 @@ class LoggingInterceptor extends Interceptor {
     debugPrint('│ ${err.type.name} ${err.requestOptions.uri}');
     debugPrint('│ Status: ${err.response?.statusCode}');
     debugPrint('│ Message: ${err.message}');
-    if (err.response?.data != null) {
+    if (err.response?.data != null &&
+        err.requestOptions.extra[sensitiveResponse] != true) {
       debugPrint('│ Response: ${err.response?.data}');
     }
     debugPrint('└──────────────────────────────────────────────────');

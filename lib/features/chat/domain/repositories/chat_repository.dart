@@ -20,6 +20,9 @@ abstract class ChatRepository {
     UserRole? role,
   });
 
+  Future<Either<Failure, Uri>> enableRequestSharing(String requestId);
+  Future<Either<Failure, void>> revokeRequestSharing(String requestId);
+
   Future<Either<Failure, List<ChatConversation>>> getConversations(
       String threadId);
 

@@ -5,6 +5,8 @@ import 'package:guiautomotriz_mobile/core/network/api_endpoints.dart';
 import 'package:guiautomotriz_mobile/core/network/dio_client.dart';
 import 'package:guiautomotriz_mobile/features/chat/data/datasources/chat_remote_datasource.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:guiautomotriz_mobile/core/network/interceptors/logging_interceptor.dart';
+import 'package:guiautomotriz_mobile/features/chat/domain/usecases/manage_request_sharing_usecase.dart';
 import 'package:guiautomotriz_mobile/features/chat/data/repositories/chat_repository_impl.dart';
 import 'package:guiautomotriz_mobile/features/chat/domain/usecases/buy_offer_usecase.dart';
 import 'package:guiautomotriz_mobile/core/error/failures.dart';
@@ -32,6 +34,43 @@ void main() {
     verifyNoMoreInteractions(client);
   });
 
+  test('shares through the owner endpoint and accepts an empty revocation',
+      () async {
+    final client = _MockDioClient();
+    const path = 'search/r/share';
+    const link = 'https://guia.example/s/test';
+    final options = RequestOptions(path: path);
+    when(() => client.put(path, options: any(named: 'options'))).thenAnswer(
+        (_) async => Response(requestOptions: options, data: {'url': link}));
+    when(() => client.delete(path)).thenAnswer(
+        (_) async => Response(requestOptions: options, statusCode: 204));
+    final useCase = ManageRequestSharingUseCase(ChatRepositoryImpl(
+      remoteDataSource: ChatRemoteDataSource(client, () => 'owner'),
+      getCurrentRole: () => UserRole.mechanic,
+    ));
+    expect((await useCase.enable('r')).getOrElse(() => Uri()), Uri.parse(link));
+    final sent =
+        verify(() => client.put(path, options: captureAny(named: 'options')))
+            .captured
+            .single as Options;
+    expect(sent.extra?[LoggingInterceptor.sensitiveResponse], true);
+    expect((await useCase.revoke('r')).isRight(), true);
+    verify(() => client.delete(path)).called(1);
+
+    for (final raw in [
+      null,
+      {},
+      {'url': '/s/test'},
+      {'url': 'file:///private'}
+    ]) {
+      when(() => client.put(path, options: any(named: 'options'))).thenAnswer(
+          (_) async => Response(requestOptions: options, data: raw));
+      expect(
+          (await useCase.enable('r')).fold((failure) => failure, (_) => null),
+          isA<ParseFailure>());
+    }
+  });
+
   for (final role in [UserRole.consumer, UserRole.store]) {
     for (final version in [null, 3]) {
       test('$role reads request content versions (legacy: ${version == null})',
@@ -46,11 +85,13 @@ void main() {
               'status': 'OPEN',
               'requestStatus': 'OPEN',
               'createdAt': '2026-11-12T12:00:00Z',
+              if (version != null) 'isShared': true,
               if (version != null) 'contentVersion': version,
               if (version != null) 'contentUpdatedAt': '2026-11-12T13:00:00Z',
             }));
         final request = await ChatRemoteDataSource(client, () => 'me')
             .getRequestDetail('r', role);
+        expect(request.isShared, role != UserRole.store && version != null);
         expect(request.contentVersion, version ?? 1);
         expect(request.contentUpdatedAt,
             version == null ? null : DateTime.utc(2026, 11, 12, 13));

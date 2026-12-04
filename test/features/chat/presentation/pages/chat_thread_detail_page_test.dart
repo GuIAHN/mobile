@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/user.dart';
+import 'package:guiautomotriz_mobile/core/domain/enums/account_status.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -44,6 +47,8 @@ void main() {
     String? categoryName,
     int quotesCount = 0,
     DateTime? expiresAt,
+    bool isShared = false,
+    String? ownerId,
     bool isOpen = true,
     bool isExpired = false,
   }) =>
@@ -72,6 +77,8 @@ void main() {
         photoUrls: photoUrls,
         quotesCount: quotesCount,
         expiresAt: expiresAt,
+        isShared: isShared,
+        clientId: ownerId,
         isOpen: isOpen,
         isExpired: isExpired,
       );
@@ -90,6 +97,7 @@ void main() {
   Widget subject({
     required ChatRepository repository,
     required List<ChatThread> threads,
+    User? user,
     UserRole role = UserRole.store,
     List<ChatConversation> conversations = const [],
     TextScaler textScaler = TextScaler.noScaling,
@@ -138,6 +146,7 @@ void main() {
 
     return ProviderScope(
       overrides: [
+        currentUserProvider.overrideWithValue(user),
         currentRoleProvider.overrideWithValue(role),
         chatRepositoryProvider.overrideWithValue(repository),
         storeSalesRequestsProvider.overrideWith(
@@ -176,6 +185,200 @@ void main() {
         ),
       ),
     );
+  }
+
+  const mechanic = User(
+      id: 'owner',
+      name: 'Taller',
+      email: 'owner@example.test',
+      role: UserRole.mechanic);
+  for (final entry in [
+    (mechanic, 'owner', true),
+    (mechanic.copyWith(role: UserRole.workshop), 'owner', true),
+    (mechanic, 'another', false),
+    (mechanic.copyWith(approved: false), 'owner', false),
+    (
+      mechanic.copyWith(accountStatus: AccountStatus.pendingDeletion),
+      'owner',
+      false
+    ),
+    (mechanic.copyWith(role: UserRole.store), 'owner', false),
+    (mechanic.copyWith(role: UserRole.consumer), 'owner', false),
+  ]) {
+    final (user, owner, allowed) = entry;
+    testWidgets(
+        'share access for ${user.role}, approved=${user.approved}, ${user.accountStatus}, owner=$owner',
+        (tester) async {
+      await tester.pumpWidget(subject(
+          repository: _MockChatRepository(),
+          threads: [thread('request-1', ownerId: owner)],
+          role: user.role,
+          user: user));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Compartir solicitud'),
+          allowed ? findsOneWidget : findsNothing);
+    });
+  }
+
+  Future<void> tapText(WidgetTester tester, String label) async {
+    final target = find.text(label);
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('owner creates, shares, copies and revokes with confirmation',
+      (tester) async {
+    final repository = _MockChatRepository();
+    final link = Uri.https('guia.example', '/s/demo');
+    var active = false;
+    const shareChannel = MethodChannel('dev.fluttercommunity.plus/share');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final platformCalls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(shareChannel, (call) async {
+      platformCalls.add(call);
+      return ''; // Native sheet dismissed.
+    });
+    String? copied;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = call.arguments['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(shareChannel, null);
+      messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+    when(() => repository.enableRequestSharing('request-1'))
+        .thenAnswer((_) async {
+      active = true;
+      return Right(link);
+    });
+    when(() => repository.revokeRequestSharing('request-1'))
+        .thenAnswer((_) async {
+      active = false;
+      return const Right(null);
+    });
+    await tester.pumpWidget(subject(
+        repository: repository,
+        threads: const [],
+        loadDetail: () async => thread('request-1', isShared: active),
+        role: mechanic.role,
+        user: mechanic));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Compartir solicitud'));
+    await tester.pumpAndSettle();
+    verifyNever(() => repository.enableRequestSharing('request-1'));
+    await tapText(tester, 'Crear enlace');
+    expect(find.text('Enlace activo'), findsOneWidget);
+    expect(platformCalls, isEmpty);
+    await tapText(tester, 'Compartir enlace');
+    expect(platformCalls.single.arguments['text'], link.toString());
+    expect(platformCalls.single.arguments['originWidth'], greaterThan(0));
+    await tapText(tester, 'Copiar enlace');
+    expect(copied, link.toString());
+    expect(find.text('Enlace copiado'), findsOneWidget);
+    verify(() => repository.enableRequestSharing('request-1')).called(1);
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Compartir solicitud'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enlace activo'), findsOneWidget);
+    await tapText(tester, 'Desactivar enlace');
+    await tapText(tester, 'Conservar enlace');
+    verifyNever(() => repository.revokeRequestSharing('request-1'));
+    await tapText(tester, 'Desactivar enlace');
+    await tapText(tester, 'Desactivar enlace');
+    expect(find.text('Crear enlace'), findsOneWidget);
+    expect(copied, link.toString());
+    verify(() => repository.revokeRequestSharing('request-1')).called(1);
+  });
+
+  testWidgets('closing during link retrieval never opens the system menu',
+      (tester) async {
+    final repo = _MockChatRepository();
+    final pending = Completer<Either<Failure, Uri>>();
+    when(() => repo.enableRequestSharing('request-1'))
+        .thenAnswer((_) => pending.future);
+    const channel = MethodChannel('dev.fluttercommunity.plus/share');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var attempts = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      attempts++;
+      throw PlatformException(code: 'unavailable');
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(subject(
+        repository: repo,
+        threads: [thread('request-1', isShared: true)],
+        role: mechanic.role,
+        user: mechanic));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Compartir solicitud'));
+    await tester.pumpAndSettle();
+    final share = find.text('Compartir enlace');
+    await tester.tap(share);
+    await tester.pump();
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pumpAndSettle();
+    final link = Uri.https('example.test', '/s/demo');
+    pending.complete(Right(link));
+    await tester.pumpAndSettle();
+    expect(attempts, 0);
+
+    when(() => repo.enableRequestSharing('request-1'))
+        .thenAnswer((_) async => Right(link));
+    await tester.tap(find.byTooltip('Compartir solicitud'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Compartir enlace');
+    expect(attempts, 1);
+    expect(find.textContaining('Puedes copiar el enlace'), findsOneWidget);
+    expect(find.text('Enlace activo'), findsOneWidget);
+    expect(find.text('Copiar enlace'), findsOneWidget);
+  });
+
+  for (final size in [const Size(320, 568), const Size(430, 932)]) {
+    testWidgets(
+        'share sheet retries offline and fits large text at ${size.width}',
+        (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repo = _MockChatRepository();
+      var active = false;
+      final pending = Completer<Either<Failure, Uri>>();
+      when(() => repo.enableRequestSharing('request-1'))
+          .thenAnswer((_) => pending.future);
+      await tester.pumpWidget(subject(
+          repository: repo,
+          threads: const [],
+          loadDetail: () async => thread('request-1', isShared: active),
+          role: mechanic.role,
+          user: mechanic,
+          textScaler: const TextScaler.linear(1.6),
+          safeAreaPadding: const EdgeInsets.only(top: 24, bottom: 18)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Compartir solicitud'));
+      await tester.pumpAndSettle();
+      final create = find.text('Crear enlace');
+      await tester.ensureVisible(create);
+      await tester.tap(create);
+      await tester.pump();
+      expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+          isNull);
+      pending.complete(const Left(NetworkFailure()));
+      await tester.pumpAndSettle();
+      expect(find.text('Sin conexión a internet.'), findsOneWidget);
+      when(() => repo.enableRequestSharing('request-1')).thenAnswer((_) async {
+        active = true;
+        return Right(Uri.https('example.test', '/s/link'));
+      });
+      await tapText(tester, 'Crear enlace');
+      expect(find.text('Enlace activo'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   for (final state in [

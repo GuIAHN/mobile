@@ -58,6 +58,25 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
+  Future<Either<Failure, Uri>> enableRequestSharing(String requestId) async {
+    try {
+      return Right(await remoteDataSource.enableRequestSharing(requestId));
+    } catch (e) {
+      return Left(ErrorMapper.map(e));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> revokeRequestSharing(String requestId) async {
+    try {
+      await remoteDataSource.revokeRequestSharing(requestId);
+      return const Right(null);
+    } catch (e) {
+      return Left(ErrorMapper.map(e));
+    }
+  }
+
+  @override
   Future<Either<Failure, List<ChatConversation>>> getConversations(
       String threadId) async {
     try {

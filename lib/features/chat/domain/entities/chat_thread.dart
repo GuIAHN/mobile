@@ -14,6 +14,7 @@ class ChatThread extends Equatable {
   final DateTime lastActivityAt;
   final DateTime? createdAt;
   final bool isOpen;
+  final bool isShared;
   final String? clientName; // Nombre del creador (para vista de tienda)
   final String? clientId;
   final String? fotoUrl;
@@ -87,6 +88,7 @@ class ChatThread extends Equatable {
     required this.lastActivityAt,
     this.createdAt,
     this.isOpen = true,
+    this.isShared = false,
     this.clientName,
     this.clientId,
     this.fotoUrl,
@@ -191,6 +193,7 @@ class ChatThread extends Equatable {
         lastActivityAt,
         createdAt,
         isOpen,
+        isShared,
         clientName,
         clientId,
         fotoUrl,

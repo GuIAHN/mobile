@@ -15,6 +15,7 @@ class ChatThreadModel extends ChatThread {
     required super.lastActivityAt,
     super.createdAt,
     super.isOpen,
+    super.isShared,
     super.clientName,
     super.clientId,
     super.fotoUrl,
@@ -96,6 +97,7 @@ class ChatThreadModel extends ChatThread {
       createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? ''),
       lastActivityAt: DateTime.parse(
           json['lastActivityAt'] as String? ?? json['createdAt'] as String),
+      isShared: json['isShared'] == true,
       isOpen: json['isOpen'] as bool? ??
           (json['requestStatus'] == 'OPEN' || json['status'] == 'OPEN'),
       clientName:

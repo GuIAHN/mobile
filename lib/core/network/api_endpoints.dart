@@ -49,6 +49,8 @@ abstract class ApiEndpoints {
   // ── Búsqueda de Repuestos ─────────────────────────────────────────────────
   static const String searchMe = 'search/me';
   static String searchDetail(String requestId) => 'search/$requestId';
+  static String searchShare(String requestId) =>
+      '${searchDetail(requestId)}/share';
   static String searchOffers(String id) => 'search/$id/offers';
   static const String consumerPurchases = 'me/purchases';
   static String offerCancel(String id) => 'offers/$id/cancel';

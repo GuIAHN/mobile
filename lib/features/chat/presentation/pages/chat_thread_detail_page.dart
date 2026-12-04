@@ -1,3 +1,4 @@
+import '../widgets/request_share_sheet.dart';
 import '../widgets/offer_updated_notice.dart';
 import '../widgets/quoted_request_comparison.dart';
 import '../widgets/edit_request_dialog.dart';
@@ -13,6 +14,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/extensions.dart';
 import '../../../../core/utils/media_url.dart';
 import '../../../../core/providers/current_user_provider.dart';
+import '../../../../core/domain/entities/user.dart';
 import '../../../../core/domain/enums/user_role.dart';
 import '../../../../core/domain/enums/part_type.dart';
 import '../../../../core/error/failures.dart';
@@ -129,10 +131,31 @@ class _ChatThreadDetailPageState extends ConsumerState<ChatThreadDetailPage> {
     });
   }
 
+  VoidCallback? _shareAction(
+      ChatThread thread, User? owner, RequestDetailKey detailKey) {
+    if (owner == null ||
+        !owner.canShareSearchRequests ||
+        owner.role != detailKey.role ||
+        (thread.clientId != null && thread.clientId != owner.id)) {
+      return null;
+    }
+    return () => showRequestShareSheet(
+          context,
+          thread: thread,
+          owner: owner,
+          onLinkChanged: () {
+            if (mounted) ref.invalidate(requestDetailProvider(detailKey));
+          },
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentRole = ref.watch(currentRoleProvider);
     final isStore = currentRole == UserRole.store;
+    final shareOwner = currentRole.isMechanic || currentRole.isWorkshop
+        ? ref.watch(currentUserProvider)
+        : null;
     final detailKey = _detailKey(currentRole);
     final requestAsync = ref.watch(requestDetailProvider(detailKey));
     final editingEnabled = ref.watch(requestEditingEnabledProvider(detailKey));
@@ -202,6 +225,8 @@ class _ChatThreadDetailPageState extends ConsumerState<ChatThreadDetailPage> {
                             return _RequestSummaryCard(
                               thread: thread,
                               isStore: isStore,
+                              onShare:
+                                  _shareAction(thread, shareOwner, detailKey),
                               onBack: _goBack,
                               onUnavailable: _handleUnavailableRequest,
                             );
@@ -692,12 +717,14 @@ class _RequestSummaryCard extends ConsumerStatefulWidget {
   final ChatThread thread;
   final bool isStore;
   final VoidCallback onBack;
+  final VoidCallback? onShare;
   final ValueChanged<RequestUnavailableFailure> onUnavailable;
 
   const _RequestSummaryCard({
     required this.thread,
     required this.isStore,
     required this.onBack,
+    required this.onShare,
     required this.onUnavailable,
   });
 
@@ -841,7 +868,9 @@ class _RequestSummaryCardState extends ConsumerState<_RequestSummaryCard> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _HeroTopBar(onBack: widget.onBack),
+                                _HeroTopBar(
+                                    onBack: widget.onBack,
+                                    onShare: widget.onShare),
                                 const Spacer(),
                                 Padding(
                                   padding: const EdgeInsets.only(left: 12),
@@ -1208,7 +1237,9 @@ class _RequestSummaryCardState extends ConsumerState<_RequestSummaryCard> {
 }
 
 class _HeroTopBar extends StatelessWidget {
-  const _HeroTopBar({required this.onBack});
+  const _HeroTopBar({required this.onBack, this.onShare});
+
+  final VoidCallback? onShare;
 
   final VoidCallback onBack;
 
@@ -1247,7 +1278,25 @@ class _HeroTopBar extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 56),
+        SizedBox(
+          width: 56,
+          child: onShare == null
+              ? null
+              : Align(
+                  alignment: Alignment.centerRight,
+                  child: IconButton(
+                    onPressed: onShare,
+                    tooltip: 'Compartir solicitud',
+                    constraints:
+                        const BoxConstraints(minWidth: 48, minHeight: 48),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black.withValues(alpha: 0.38),
+                      foregroundColor: AppColors.textOnPrimary,
+                    ),
+                    icon: const AppLineIcon(AppIcons.share),
+                  ),
+                ),
+        ),
       ],
     );
   }

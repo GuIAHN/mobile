@@ -12,6 +12,9 @@ abstract class AppIcons {
   static const IconData close = LucideIcons.x;
   static const IconData more = LucideIcons.ellipsis;
   static const IconData next = LucideIcons.chevronRight;
+  static const IconData share = LucideIcons.share2;
+  static const IconData link = LucideIcons.link;
+  static const IconData copy = LucideIcons.copy;
   static const IconData externalLink = LucideIcons.externalLink;
   static const IconData retry = LucideIcons.refreshCw;
   static const IconData time = LucideIcons.clock3;

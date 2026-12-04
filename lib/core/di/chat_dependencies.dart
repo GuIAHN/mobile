@@ -1,3 +1,4 @@
+import '../../features/chat/domain/usecases/manage_request_sharing_usecase.dart';
 import 'store_sellers_dependencies.dart';
 import '../../features/chat/domain/usecases/start_chat_from_offer_usecase.dart';
 import '../../features/chat/domain/usecases/get_conversation_details_usecase.dart';
@@ -62,6 +63,16 @@ final getChatThreadsUseCaseProvider = Provider<GetChatThreadsUseCase>((ref) {
   chatRepositoryProvider,
   sessionGenerationProvider
 ]);
+
+final manageRequestSharingUseCaseProvider =
+    Provider<ManageRequestSharingUseCase>(
+  (ref) => ManageRequestSharingUseCase(ref.watch(chatRepositoryProvider)),
+  dependencies: [
+    profileGenerationProvider,
+    chatRepositoryProvider,
+    sessionGenerationProvider
+  ],
+);
 
 final getRequestDetailUseCaseProvider = Provider<GetRequestDetailUseCase>(
     (ref) {
