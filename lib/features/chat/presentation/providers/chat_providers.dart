@@ -1,3 +1,4 @@
+import '../../../../core/notifications/notification_route_resolver.dart';
 import '../../../../core/di/chat_dependencies.dart';
 export '../../../../core/di/chat_dependencies.dart';
 import '../../../../core/session/profile_generation_provider.dart';
@@ -87,7 +88,9 @@ class _ChatRealtimeRevisionNotifier
       socketService.onNotification.listen((event) {
         // Inquiry creation currently has no independent domain event on the
         // mobile contract, so its notification is the targeted invalidation.
-        if (event['tipo'] == 'offer.request_changed' ||
+        final type = event['tipo']?.toString() ?? '';
+        if (NotificationRouteResolver.isSaleConsensusEvent(type) ||
+            type == 'offer.request_changed' ||
             event['tipo'] == 'offer.updated' ||
             event['tipo'] == 'offer.bought' ||
             event['tipo'] == 'offer.delivered' ||
@@ -1000,7 +1003,9 @@ final chatMessagesProvider = StateNotifierProvider.family
 /// Push taps also refresh queries if the socket was asleep or disconnected.
 final refreshOfferNotificationProvider =
     Provider<void Function(String)>((ref) => (type) {
-          if (type != 'offer.updated' && type != 'offer.request_changed') {
+          if (type != 'offer.updated' &&
+              type != 'offer.request_changed' &&
+              !NotificationRouteResolver.isSaleConsensusEvent(type)) {
             return;
           }
           ref.read(_chatRealtimeRevisionProvider.notifier).refreshOffers();

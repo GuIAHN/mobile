@@ -1,3 +1,4 @@
+import '../../../../core/data/models/sale_case_model.dart';
 import '../../domain/entities/consumer_purchase.dart';
 
 class ConsumerPurchaseModel extends ConsumerPurchase {
@@ -32,6 +33,10 @@ class ConsumerPurchaseModel extends ConsumerPurchase {
     super.needsReview,
     super.canReview,
     super.reviewTargetId,
+    super.consolidationDeadlineAt,
+    super.storeMarkedDeliveredAt,
+    super.deliverySource,
+    super.activeCase,
   });
 
   factory ConsumerPurchaseModel.fromJson(Map<String, dynamic> json) {
@@ -83,6 +88,14 @@ class ConsumerPurchaseModel extends ConsumerPurchase {
       needsReview: json['needsReview'] as bool? ?? false,
       canReview: json['canReview'] as bool? ?? false,
       reviewTargetId: store['reviewTargetId']?.toString(),
+      consolidationDeadlineAt: json['consolidationDeadlineAt'] == null
+          ? null
+          : DateTime.tryParse(json['consolidationDeadlineAt'].toString()),
+      storeMarkedDeliveredAt: json['storeMarkedDeliveredAt'] == null
+          ? null
+          : DateTime.tryParse(json['storeMarkedDeliveredAt'].toString()),
+      deliverySource: json['deliverySource'] as String?,
+      activeCase: SaleCaseModel.maybeFromJson(json['activeCase']),
     );
   }
 }

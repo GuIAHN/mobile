@@ -46,9 +46,9 @@ class ChatThreadCard extends ConsumerStatefulWidget {
 class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
   bool _isSubmitting = false;
 
-  void _markDelivered() async {
+  Future<void> _markDelivered() async {
     final thread = widget.thread;
-    if (thread.offerId == null) return;
+    if (thread.offerId == null || _isSubmitting) return;
 
     setState(() => _isSubmitting = true);
     try {
@@ -66,6 +66,8 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
         },
         (_) {
           if (mounted) {
+            context.showSnackBar(
+                'Marcaste la entrega. El comprador tiene 48 horas para responder.');
             ref.invalidate(storeSalesRequestsProvider);
             ref.invalidate(storeRequestsByStatusProvider);
             ref
@@ -97,7 +99,7 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
         (failure) => context.showSnackBar(
           failure.code == 409
               ? 'La compra cambió de estado. Actualizamos la información.'
-              : 'No se pudo cancelar el pedido: ${failure.message}',
+              : 'No se pudo enviar la solicitud: ${failure.message}',
           isError: true,
         ),
         (_) {
@@ -227,6 +229,13 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
       status = OfferStatus.cancelled;
     } else if (isBought) {
       status = OfferStatus.bought;
+      if (thread.activeCase?.isEscalated == true) {
+        labelOverride = 'EN REVISIÓN';
+      } else if (thread.activeCase != null) {
+        labelOverride = 'CANCELACIÓN PENDIENTE';
+      } else if (thread.storeMarkedDeliveredAt != null) {
+        labelOverride = 'ENTREGA MARCADA';
+      }
     } else if (isDiscarded) {
       status = OfferStatus.discarded;
       labelOverride = 'OTRA OFERTA ELEGIDA';
@@ -510,6 +519,7 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
                       'SYSTEM' => 'Compra cancelada automáticamente',
                       'STORE' => 'Compra cancelada por la tienda',
                       'CONSUMER' => 'Compra cancelada por el comprador',
+                      'ADMIN' => 'Compra cancelada por soporte de GuIA-HN',
                       _ => 'La compra fue cancelada.',
                     },
                     style: CardTokens.metaStrong.copyWith(
@@ -531,6 +541,18 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
                       ),
                     ),
                 ],
+              ),
+            )
+          else if (isBought &&
+              (thread.activeCase != null ||
+                  thread.storeMarkedDeliveredAt != null))
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                onPressed: widget.onTap,
+                style:
+                    OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+                child: const Text('Ver en el chat'),
               ),
             )
           else if (isBought)
@@ -563,7 +585,7 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
                   width: double.infinity,
                   height: 48,
                   child: ElevatedButton.icon(
-                    onPressed: _markDelivered,
+                    onPressed: _isSubmitting ? null : _markDelivered,
                     icon: const Icon(Icons.local_shipping_rounded, size: 18),
                     label:
                         Text('Marcar como entregado', style: CardTokens.button),
@@ -582,9 +604,10 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
                   height: 48,
                   child: TextButton.icon(
                     key: const Key('not-deliver-thread-button'),
-                    onPressed: _markNotDelivered,
+                    onPressed: _isSubmitting ? null : _markNotDelivered,
                     icon: const Icon(Icons.block_rounded),
-                    label: Text('No lo entregaré', style: CardTokens.button),
+                    label:
+                        Text('Solicitar cancelación', style: CardTokens.button),
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.errorInk,
                     ),

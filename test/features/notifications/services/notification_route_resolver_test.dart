@@ -1,8 +1,37 @@
+import 'package:guiautomotriz_mobile/core/domain/enums/user_role.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guiautomotriz_mobile/core/router/route_names.dart';
 import 'package:guiautomotriz_mobile/core/notifications/notification_route_resolver.dart';
 
 void main() {
+  for (final type in [
+    'offer.delivery_marked',
+    'offer.delivery_reminder',
+    'sale_case.opened',
+    'sale_case.escalated',
+    'sale_case.resolved',
+  ]) {
+    test('$type opens the chat in the recipient profile', () {
+      for (final (key, role) in [
+        ('consumerId', UserRole.store),
+        ('storeUserId', UserRole.workshop),
+      ]) {
+        final payload = {
+          key: 'counterparty',
+          'conversationId': 'sale-chat',
+          'searchRequestId': 'request',
+          'route': '/purchases/request',
+        };
+        expect(NotificationRouteResolver.resolve(type: type, data: payload),
+            RouteNames.chatConversationPath('sale-chat'));
+        expect(
+            NotificationRouteResolver.requiredProfile(
+                type: type, data: payload),
+            role);
+      }
+    });
+  }
+
   test(
       'request changes prefer the conversation and otherwise open the store request',
       () {

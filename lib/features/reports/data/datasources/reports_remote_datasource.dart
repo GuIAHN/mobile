@@ -6,6 +6,8 @@ import '../../domain/entities/store_dashboard.dart';
 import '../models/store_dashboard_model.dart';
 
 abstract class ReportsRemoteDataSource {
+  Future<StoreBillingBalance> getStoreBillingBalance();
+
   Future<DashboardResponse> getStoreDashboard({String? from, String? to});
 
   Future<MetricResult> getStoreMetric(
@@ -23,6 +25,14 @@ class ReportsRemoteDataSourceImpl implements ReportsRemoteDataSource {
   final DioClient _dioClient;
 
   ReportsRemoteDataSourceImpl(this._dioClient);
+
+  @override
+  Future<StoreBillingBalance> getStoreBillingBalance() async {
+    final response = await _dioClient.get<Map<String, dynamic>>(
+      ApiEndpoints.storeBillingBalance,
+    );
+    return StoreBillingBalanceModel.fromJson(response.data ?? const {});
+  }
 
   @override
   Future<DashboardResponse> getStoreDashboard({String? from, String? to}) =>

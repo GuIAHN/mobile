@@ -8,6 +8,10 @@ class ReportsRepositoryImpl implements ReportsRepository {
   ReportsRepositoryImpl(this._remoteDataSource);
 
   @override
+  Future<StoreBillingBalance> getStoreBillingBalance() =>
+      _remoteDataSource.getStoreBillingBalance();
+
+  @override
   Future<DashboardResponse> getStoreDashboard({String? from, String? to}) =>
       _remoteDataSource.getStoreDashboard(from: from, to: to);
 

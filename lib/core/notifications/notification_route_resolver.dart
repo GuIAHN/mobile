@@ -9,6 +9,14 @@ import '../router/route_names.dart';
 abstract class NotificationRouteResolver {
   NotificationRouteResolver._();
 
+  static bool isSaleConsensusEvent(String type) => const {
+        'offer.delivery_marked',
+        'offer.delivery_reminder',
+        'sale_case.opened',
+        'sale_case.escalated',
+        'sale_case.resolved',
+      }.contains(type);
+
   static UserRole? requiredProfile(
       {required String type, required Map<String, dynamic> data}) {
     final explicit = UserRole.fromString(
@@ -92,8 +100,10 @@ abstract class NotificationRouteResolver {
         }).toString();
       }
     }
+    if (isSaleConsensusEvent(type) && conversationId != null) {
+      return RouteNames.chatConversationPath(conversationId);
+    }
     if (_isSafeInternalRoute(explicitRoute)) return explicitRoute!;
-
     if ((type.startsWith('message.') || type == 'offer.inquiry') &&
         conversationId != null) {
       return RouteNames.chatConversationPath(conversationId);

@@ -1,5 +1,6 @@
 import '../../../../core/data/models/store_seller_model.dart';
 import 'quoted_request_model.dart';
+import '../../../../core/data/models/sale_case_model.dart';
 import '../../../../core/utils/request_photo_urls.dart';
 import '../../domain/entities/chat_thread.dart';
 import '../../../../core/domain/enums/service_type.dart';
@@ -46,6 +47,10 @@ class ChatThreadModel extends ChatThread {
     super.hasOffer,
     super.offerId,
     super.offerStatus,
+    super.consolidationDeadlineAt,
+    super.storeMarkedDeliveredAt,
+    super.deliverySource,
+    super.activeCase,
     super.offerPrice,
     super.quantity,
     super.unitPrice,
@@ -148,6 +153,12 @@ class ChatThreadModel extends ChatThread {
       hasOffer: json['hasOffer'] as bool? ?? false,
       offerId: json['offerId'] as String?,
       offerStatus: json['offerStatus'] as String?,
+      consolidationDeadlineAt:
+          DateTime.tryParse(json['consolidationDeadlineAt']?.toString() ?? ''),
+      storeMarkedDeliveredAt:
+          DateTime.tryParse(json['storeMarkedDeliveredAt']?.toString() ?? ''),
+      deliverySource: json['deliverySource'] as String?,
+      activeCase: SaleCaseModel.maybeFromJson(json['activeCase']),
       offerPrice: json['offerPrice'] != null
           ? double.tryParse(json['offerPrice'].toString())
           : null,

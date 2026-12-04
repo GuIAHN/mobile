@@ -118,10 +118,8 @@ void main() {
       await pumpCard(tester, offer('BOUGHT'), isStore: isStore);
       expect(find.text('Cancelar'), findsNothing);
       expect(find.text('No lo entregaré'), findsNothing);
-      expect(
-          find.text(
-              isStore ? 'Marcar como Entregado' : 'Ver datos de la tienda'),
-          findsOneWidget);
+      expect(find.text('Marcar como entregado'), findsNothing);
+      if (!isStore) expect(find.text('Ver datos de la tienda'), findsOneWidget);
     }
   });
 

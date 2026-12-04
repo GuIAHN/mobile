@@ -212,6 +212,59 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
+  Future<Either<Failure, void>> confirmDelivery(String offerId) async {
+    try {
+      await remoteDataSource.confirmDelivery(offerId);
+      return const Right(null);
+    } catch (e) {
+      return Left(ErrorMapper.map(e));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> objectDelivery(
+    String offerId, {
+    String? note,
+  }) async {
+    try {
+      await remoteDataSource.objectDelivery(offerId, note: note);
+      return const Right(null);
+    } catch (e) {
+      return Left(ErrorMapper.map(e));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> respondToCancellationRequest(
+    String offerId, {
+    required String action,
+    String? note,
+  }) async {
+    try {
+      await remoteDataSource.respondToCancellationRequest(
+        offerId,
+        action: action,
+        note: note,
+      );
+      return const Right(null);
+    } catch (e) {
+      return Left(ErrorMapper.map(e));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> withdrawCancellationRequest(
+    String offerId,
+  ) async {
+    try {
+      await remoteDataSource.withdrawCancellationRequest(offerId);
+      return const Right(null);
+    } catch (e) {
+      return Left(ErrorMapper.map(e));
+    }
+  }
+
+  @override
   Future<Either<Failure, void>> cancelOffer(
     String offerId, {
     String? reason,

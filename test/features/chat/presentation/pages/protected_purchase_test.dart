@@ -102,23 +102,20 @@ void main() {
     await tester.tap(find.byKey(const Key('buy-offer-button')));
     await tester.pumpAndSettle();
     expect(find.byType(ConfirmPurchaseDialog), findsOneWidget);
+    expect(find.textContaining('compromiso con la tienda'), findsOneWidget);
     await tester.tap(find.text('Sí, Confirmar'));
     await tester.pumpAndSettle();
   }
 
   for (final role in [UserRole.consumer, UserRole.store]) {
-    testWidgets(
-        '$role cancellation opens its existing confirmation from toolbar',
+    testWidgets('$role can open cancellation from the consensus banner',
         (tester) async {
       response = Right(offer(50, status: 'BOUGHT'));
       await open(tester, role: role, requestLoader: () async => null);
-      final label =
-          role == UserRole.store ? 'No lo entregaré' : 'Cancelar compra';
-      expect(find.text(label), findsNothing);
-      expect(find.byKey(const Key('chat-purchase-menu')), findsOneWidget);
-      await tester.tap(find.byTooltip('Opciones de compra'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(label));
+      final button = find.byKey(const Key('consensus-request-cancellation'));
+      expect(button, findsOneWidget);
+      await tester.ensureVisible(button);
+      await tester.tap(button);
       await tester.pumpAndSettle();
       expect(
           find.byType(role == UserRole.store
@@ -134,19 +131,21 @@ void main() {
   }
 
   for (final status in ['SENT', 'DELIVERED', 'CANCELLED']) {
-    testWidgets('purchase overflow stays absent for $status', (tester) async {
+    testWidgets('purchase actions stay absent for $status', (tester) async {
       response = Right(offer(50, status: status));
       await open(tester);
-      expect(find.byKey(const Key('chat-purchase-menu')), findsNothing);
+      expect(find.byKey(const Key('consensus-request-cancellation')),
+          findsNothing);
     });
   }
 
   testWidgets(
-      'retained purchase data cannot expose cancellation while loading or failed',
+      'retained purchase data disables cancellation while refreshing or failed',
       (tester) async {
     response = Right(offer(50, status: 'BOUGHT'));
     await open(tester);
-    expect(find.byKey(const Key('chat-purchase-menu')), findsOneWidget);
+    expect(find.byKey(const Key('consensus-request-cancellation')),
+        findsOneWidget);
     final pending = Completer<Either<Failure, ChatConversation>>();
     when(() => repository.getConversationDetails('c'))
         .thenAnswer((_) => pending.future);
@@ -155,10 +154,20 @@ void main() {
     container.invalidate(chatConversationDetailsProvider('c'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.byKey(const Key('chat-purchase-menu')), findsNothing);
+    expect(
+        tester
+            .widget<OutlinedButton>(
+                find.byKey(const Key('consensus-request-cancellation')))
+            .onPressed,
+        isNull);
     pending.complete(const Left(NetworkFailure()));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('chat-purchase-menu')), findsNothing);
+    expect(
+        tester
+            .widget<OutlinedButton>(
+                find.byKey(const Key('consensus-request-cancellation')))
+            .onPressed,
+        isNull);
   });
 
   testWidgets(
@@ -200,6 +209,10 @@ void main() {
     expect(requestLoads, greaterThanOrEqualTo(2));
     expect(container.read(requestEditingEnabledProvider(key)), isFalse);
     expect(find.byType(StoreContactSheet), findsOneWidget);
+    await tester.tap(find.text('Volver al chat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ya recibí mi repuesto'), findsOneWidget);
+    expect(find.byKey(const Key('buy-offer-button')), findsNothing);
     sub.close();
     expect(tester.takeException(), isNull);
   });
@@ -299,6 +312,7 @@ void main() {
       await tester.tap(buy);
       await tester.pumpAndSettle();
       expect(find.byType(ConfirmPurchaseDialog), findsOneWidget);
+      expect(find.textContaining('compromiso con la tienda'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.ensureVisible(find.text('Cancelar'));
       await tester.pumpAndSettle();

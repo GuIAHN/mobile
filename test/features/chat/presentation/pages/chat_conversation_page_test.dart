@@ -151,7 +151,7 @@ void main() {
     await tester.pump();
 
     verify(() => repository.deliverOffer('offer-1')).called(1);
-    expect(find.text('Marcando entrega…'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(
       tester.widget<ElevatedButton>(deliverButton).onPressed,
       isNull,

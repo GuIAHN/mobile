@@ -91,9 +91,8 @@ class _NonDeliveryDialogState extends State<NonDeliveryDialog> {
           ),
         ),
         child: const Text(
-          'Cancelar pedido',
-          maxLines: 1,
-          overflow: TextOverflow.visible,
+          'Enviar',
+          textAlign: TextAlign.center,
         ),
       ),
     );
@@ -121,7 +120,7 @@ class _NonDeliveryDialogState extends State<NonDeliveryDialog> {
               ),
               const SizedBox(height: 20),
               Text(
-                'No entregaré este pedido',
+                'Solicitar cancelación',
                 style: GoogleFonts.hankenGrotesk(
                   fontSize: 21,
                   fontWeight: FontWeight.w900,
@@ -130,7 +129,7 @@ class _NonDeliveryDialogState extends State<NonDeliveryDialog> {
               ),
               const SizedBox(height: 6),
               Text(
-                'La compra se cancelará y el cliente verá el motivo. Esta acción no se puede deshacer.',
+                'El comprador verá el motivo y tendrá 72 horas para responder.',
                 style: GoogleFonts.hankenGrotesk(
                   fontSize: 14,
                   height: 1.4,

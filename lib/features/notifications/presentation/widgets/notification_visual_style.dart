@@ -29,6 +29,24 @@ class NotificationVisualStyle {
         foreground: AppColors.warningInk,
       );
     }
+    if (type == 'sale_case.opened' || type == 'sale_case.escalated') {
+      return NotificationVisualStyle(
+        label: type == 'sale_case.opened'
+            ? 'Solicitud de cancelación'
+            : 'Compra en revisión',
+        icon: AppIcons.info,
+        foreground: AppColors.warningInk,
+      );
+    }
+    if (type == 'offer.delivery_marked' ||
+        type == 'offer.delivery_reminder' ||
+        type == 'sale_case.resolved') {
+      return const NotificationVisualStyle(
+        label: 'Actualización de compra',
+        icon: AppIcons.receipt,
+        foreground: AppColors.celesteInk,
+      );
+    }
     if (type.startsWith('offer.')) {
       return const NotificationVisualStyle(
         label: 'Oferta',

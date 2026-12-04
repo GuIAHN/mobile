@@ -6,6 +6,7 @@ import '../../../../core/network/page_metadata.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/network/api_endpoints.dart';
 import '../models/chat_thread_model.dart';
+import '../../../../core/data/models/sale_case_model.dart';
 import '../models/chat_conversation_model.dart';
 import '../models/chat_message_model.dart';
 import '../../domain/entities/chat_threads_result.dart';
@@ -167,6 +168,14 @@ class ChatRemoteDataSource {
       hasOffer: hasOffer,
       offerId: (json['offerId'] ?? offer?['id'])?.toString(),
       offerStatus: offerStatus,
+      consolidationDeadlineAt: _asDateTime(
+          json['consolidationDeadlineAt'] ?? offer?['consolidationDeadlineAt']),
+      storeMarkedDeliveredAt: _asDateTime(
+          json['storeMarkedDeliveredAt'] ?? offer?['storeMarkedDeliveredAt']),
+      deliverySource:
+          (json['deliverySource'] ?? offer?['deliverySource'])?.toString(),
+      activeCase: SaleCaseModel.maybeFromJson(
+          json['activeCase'] ?? offer?['activeCase']),
       unitPrice: _asDouble(json['offerUnitPrice'] ?? offer?['unitPrice']),
       offerPrice: _asDouble(json['offerPrice'] ?? offer?['price']),
       deliveryCost: _asDouble(json['deliveryCost'] ?? offer?['deliveryCost']),
@@ -252,6 +261,12 @@ class ChatRemoteDataSource {
       cancelSource: purchasedOffer?['cancelSource']?.toString(),
       cancelReason: purchasedOffer?['cancelReason']?.toString(),
       cancelReasonCode: purchasedOffer?['cancelReasonCode']?.toString(),
+      consolidationDeadlineAt:
+          _asDateTime(purchasedOffer?['consolidationDeadlineAt']),
+      storeMarkedDeliveredAt:
+          _asDateTime(purchasedOffer?['storeMarkedDeliveredAt']),
+      deliverySource: purchasedOffer?['deliverySource']?.toString(),
+      activeCase: SaleCaseModel.maybeFromJson(purchasedOffer?['activeCase']),
       bestOfferPrice: _asDouble(json['bestOfferPrice']),
       bestOfferStoreName: json['bestOfferStoreName']?.toString(),
       bestOfferStatus: json['bestOfferStatus']?.toString(),
@@ -329,6 +344,10 @@ class ChatRemoteDataSource {
         createdAt: _asDateTime(json['createdAt']),
         offerId: json['id'],
         offerStatus: json['status'],
+        consolidationDeadlineAt: _asDateTime(json['consolidationDeadlineAt']),
+        storeMarkedDeliveredAt: _asDateTime(json['storeMarkedDeliveredAt']),
+        deliverySource: json['deliverySource'] as String?,
+        activeCase: SaleCaseModel.maybeFromJson(json['activeCase']),
         searchMatchId: json['searchMatchId'] as String?,
         declinedAt: json['declinedAt'] != null
             ? DateTime.tryParse(json['declinedAt'].toString())
@@ -575,6 +594,37 @@ class ChatRemoteDataSource {
 
   Future<void> deliverOffer(String offerId) async {
     await _dioClient.post('offers/$offerId/deliver');
+  }
+
+  Future<void> confirmDelivery(String offerId) async {
+    await _dioClient.post(ApiEndpoints.offerConfirmDelivery(offerId));
+  }
+
+  Future<void> objectDelivery(String offerId, {String? note}) async {
+    await _dioClient.post(
+      ApiEndpoints.offerObjectDelivery(offerId),
+      data: {
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      },
+    );
+  }
+
+  Future<void> respondToCancellationRequest(
+    String offerId, {
+    required String action,
+    String? note,
+  }) async {
+    await _dioClient.post(
+      ApiEndpoints.offerRespondCancelRequest(offerId),
+      data: {
+        'action': action,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      },
+    );
+  }
+
+  Future<void> withdrawCancellationRequest(String offerId) async {
+    await _dioClient.post(ApiEndpoints.offerWithdrawCancelRequest(offerId));
   }
 
   Future<void> cancelOffer(String offerId, {String? reason}) async {

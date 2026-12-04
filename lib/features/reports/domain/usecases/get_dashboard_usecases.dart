@@ -20,3 +20,11 @@ class GetStoreResponseStatusUseCase {
   final ReportsRepository repository;
   Future<StoreResponseStatus> call() => repository.getStoreResponseStatus();
 }
+
+class GetStoreBillingBalanceUseCase {
+  const GetStoreBillingBalanceUseCase(this._repository);
+
+  final ReportsRepository _repository;
+
+  Future<StoreBillingBalance> call() => _repository.getStoreBillingBalance();
+}

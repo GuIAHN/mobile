@@ -1,5 +1,6 @@
 import '../../../../core/utils/offer_photo_urls.dart';
 import '../../domain/entities/chat_conversation.dart';
+import '../../../../core/data/models/sale_case_model.dart';
 
 class ChatConversationModel extends ChatConversation {
   const ChatConversationModel({
@@ -22,6 +23,10 @@ class ChatConversationModel extends ChatConversation {
     super.cancelSource,
     super.cancelReason,
     super.cancelReasonCode,
+    super.deliverySource,
+    super.storeMarkedDeliveredAt,
+    super.consolidationDeadlineAt,
+    super.activeCase,
     super.hasQuote,
     super.isInquiry,
     super.price,
@@ -116,6 +121,14 @@ class ChatConversationModel extends ChatConversation {
       cancelSource: json['cancelSource'] as String?,
       cancelReason: json['cancelReason'] as String?,
       cancelReasonCode: json['cancelReasonCode'] as String?,
+      deliverySource: json['deliverySource'] as String?,
+      storeMarkedDeliveredAt: json['storeMarkedDeliveredAt'] != null
+          ? DateTime.tryParse(json['storeMarkedDeliveredAt'].toString())
+          : null,
+      consolidationDeadlineAt: json['consolidationDeadlineAt'] != null
+          ? DateTime.tryParse(json['consolidationDeadlineAt'].toString())
+          : null,
+      activeCase: SaleCaseModel.maybeFromJson(json['activeCase']),
       hasQuote: json['hasQuote'] as bool? ?? false,
       isInquiry: json['isInquiry'] as bool? ??
           (json['offerStatus'] as String?) == 'INQUIRY',

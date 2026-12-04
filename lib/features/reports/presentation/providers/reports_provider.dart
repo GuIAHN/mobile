@@ -79,6 +79,10 @@ void _listenForDashboardRefresh(Ref ref) {
       'offer.delivered',
       'offer.cancelled',
       'offer.updated',
+      'offer.delivery_marked',
+      'sale_case.opened',
+      'sale_case.escalated',
+      'sale_case.resolved',
       'store.sellers_changed',
       'search.declined',
     }.contains(event['tipo'])) {

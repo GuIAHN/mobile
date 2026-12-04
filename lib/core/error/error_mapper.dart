@@ -92,6 +92,13 @@ class ErrorMapper {
         if (statusCode == 429 && reason == 'UPLOAD_RATE_LIMITED') {
           return const UploadRateLimitedFailure();
         }
+        if (statusCode == 409 && reason == 'BUYER_ACTIVE_PURCHASE_LIMIT') {
+          return const ServerFailure(
+            code: 409,
+            message:
+                'Ya tienes una compra por resolver. Confirma la recepción o solicita la cancelación desde Mis Compras antes de comprar de nuevo.',
+          );
+        }
         if (statusCode == 409 && reason == 'OFFER_PRICE_CHANGED') {
           final total = double.tryParse(details['totalCost']?.toString() ?? '');
           return OfferPriceChangedFailure(

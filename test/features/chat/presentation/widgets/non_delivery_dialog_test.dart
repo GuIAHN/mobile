@@ -40,7 +40,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('confirm-non-delivery')));
     await tester.pumpAndSettle();
 
-    expect(tester.getSize(find.text('Cancelar pedido')).height, lessThan(30));
+    expect(tester.getSize(find.text('Enviar')).height, lessThan(30));
     expect(tester.takeException(), isNull);
   });
 

@@ -3,6 +3,8 @@ export '../../../../core/di/purchases_dependencies.dart';
 import '../../../../core/session/profile_generation_provider.dart';
 import 'dart:async';
 
+import '../../../../shared/refresh/app_data_refresh.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/paged_list_notifier.dart';
@@ -48,6 +50,8 @@ class _PurchasesRevisionNotifier extends StateNotifier<int> {
 final consumerPurchasesProvider = FutureProvider<PurchasesResult>((ref) async {
   ref.watch(sessionGenerationProvider);
   ref.watch(_purchasesRevisionProvider);
+  ref.watch(
+      appDataRefreshProvider.select((state) => state[AppDataArea.purchases]));
   final filter = ref.watch(purchaseFilterProvider);
   final useCase = ref.watch(getConsumerPurchasesUseCaseProvider);
   final result = await useCase(filter: filter);
@@ -58,6 +62,7 @@ final consumerPurchasesProvider = FutureProvider<PurchasesResult>((ref) async {
 }, dependencies: [
   profileGenerationProvider,
   _purchasesRevisionProvider,
+  appDataRefreshProvider,
   getConsumerPurchasesUseCaseProvider,
   purchaseFilterProvider,
   sessionGenerationProvider

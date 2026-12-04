@@ -1,5 +1,6 @@
 import '../../../../core/utils/quote_amounts.dart';
 import 'package:equatable/equatable.dart';
+import '../../../../core/domain/entities/sale_case.dart';
 
 enum PurchaseStatus {
   bought,
@@ -47,6 +48,10 @@ class ConsumerPurchase extends Equatable {
     this.needsReview = false,
     this.canReview = false,
     this.reviewTargetId,
+    this.consolidationDeadlineAt,
+    this.storeMarkedDeliveredAt,
+    this.deliverySource,
+    this.activeCase,
   });
 
   final String id;
@@ -79,7 +84,10 @@ class ConsumerPurchase extends Equatable {
   final bool needsReview;
   final bool canReview;
   final String? reviewTargetId;
-
+  final DateTime? consolidationDeadlineAt;
+  final DateTime? storeMarkedDeliveredAt;
+  final String? deliverySource;
+  final SaleCase? activeCase;
   double? get resolvedTotal =>
       totalCost ?? QuoteAmounts.total(price, deliveryCost);
 
@@ -115,5 +123,9 @@ class ConsumerPurchase extends Equatable {
         needsReview,
         canReview,
         reviewTargetId,
+        consolidationDeadlineAt,
+        storeMarkedDeliveredAt,
+        deliverySource,
+        activeCase,
       ];
 }

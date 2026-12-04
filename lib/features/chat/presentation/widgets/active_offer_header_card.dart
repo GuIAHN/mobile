@@ -20,10 +20,7 @@ class ActiveOfferHeaderCard extends StatefulWidget {
   final ChatConversation details;
   final bool isStore;
   final VoidCallback? onBuyPressed;
-  final VoidCallback? onDeliverPressed;
   final VoidCallback? onReviewPressed;
-  final bool isCancelling;
-  final bool isDelivering;
   final bool isBuying;
   final bool requiresPriceRefresh;
   final List<String> requestPhotoUrls;
@@ -38,10 +35,7 @@ class ActiveOfferHeaderCard extends StatefulWidget {
     required this.details,
     required this.isStore,
     this.onBuyPressed,
-    this.onDeliverPressed,
     this.onReviewPressed,
-    this.isCancelling = false,
-    this.isDelivering = false,
     this.isBuying = false,
     this.requiresPriceRefresh = false,
     this.requestPhotoUrls = const [],
@@ -581,53 +575,6 @@ class _ActiveOfferHeaderCardState extends State<ActiveOfferHeaderCard> {
                         ),
                       ],
                     )
-
-                  // 3. Tienda: Marcar como Entregado
-                  else if (isStore && isBought)
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: ElevatedButton.icon(
-                        key: const Key('deliver-offer-button'),
-                        onPressed: widget.isDelivering || widget.isCancelling
-                            ? null
-                            : widget.onDeliverPressed,
-                        icon: widget.isDelivering
-                            ? const SizedBox.square(
-                                dimension: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.check_circle_outline_rounded,
-                                size: 18,
-                                color: Colors.white,
-                              ),
-                        label: Text(
-                          widget.isDelivering
-                              ? 'Marcando entrega…'
-                              : 'Marcar como Entregado',
-                          style: GoogleFonts.hankenGrotesk(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.success,
-                          disabledBackgroundColor: AppColors.success,
-                          disabledForegroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(32),
-                          ),
-                        ),
-                      ),
-                    )
-
-                  // 4. Entregado -> Reseñas / Calificar
                   else if (isDelivered)
                     _buildReviewSection(context, details, isStore)
                   else if (isCancelled)
@@ -661,6 +608,8 @@ class _ActiveOfferHeaderCardState extends State<ActiveOfferHeaderCard> {
                                     'STORE' => 'Compra cancelada por la tienda',
                                     'CONSUMER' =>
                                       'Compra cancelada por el comprador',
+                                    'ADMIN' =>
+                                      'Compra cancelada por soporte de GuIA-HN',
                                     _ => 'Compra cancelada',
                                   },
                                   style: GoogleFonts.hankenGrotesk(

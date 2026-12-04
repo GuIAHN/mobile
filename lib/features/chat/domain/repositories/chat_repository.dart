@@ -66,6 +66,21 @@ abstract class ChatRepository {
 
   Future<Either<Failure, void>> deliverOffer(String offerId);
 
+  Future<Either<Failure, void>> confirmDelivery(String offerId);
+
+  Future<Either<Failure, void>> objectDelivery(
+    String offerId, {
+    String? note,
+  });
+
+  Future<Either<Failure, void>> respondToCancellationRequest(
+    String offerId, {
+    required String action,
+    String? note,
+  });
+
+  Future<Either<Failure, void>> withdrawCancellationRequest(String offerId);
+
   Future<Either<Failure, void>> cancelOffer(
     String offerId, {
     String? reason,

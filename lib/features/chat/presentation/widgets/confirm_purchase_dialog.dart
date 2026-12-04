@@ -211,7 +211,7 @@ class ConfirmPurchaseDialog extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Al confirmar la compra, se habilitarán los medios de contacto directo de la tienda (${details.participantName}) para coordinar el pago y entrega.',
+                      'Al confirmar, reservas el repuesto y puedes contactar a la tienda (${details.participantName}) para coordinar el pago y entrega. Esta compra genera un compromiso con la tienda: si no hay objeciones, se dará por entregada en 5 días. Si tienes dudas, pregúntalas antes en el chat.',
                       style: GoogleFonts.hankenGrotesk(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,

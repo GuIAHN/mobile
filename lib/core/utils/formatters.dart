@@ -35,6 +35,12 @@ abstract class Formatters {
     return _dateFormat.format(date);
   }
 
+  static final _numericDate = DateFormat('dd/MM/yyyy');
+  static final _numericDateWithTime = DateFormat('dd/MM/yyyy HH:mm');
+
+  static String localDate(DateTime date, {bool withTime = false}) =>
+      (withTime ? _numericDateWithTime : _numericDate).format(date.toLocal());
+
   static String currency(double amount) => _currencyFormat.format(amount);
 
   static String currencyCompact(double amount) =>

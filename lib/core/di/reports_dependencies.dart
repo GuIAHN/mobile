@@ -38,3 +38,8 @@ final getStoreResponseStatusUseCaseProvider = Provider(
     (ref) =>
         GetStoreResponseStatusUseCase(ref.watch(reportsRepositoryProvider)),
     dependencies: [reportsRepositoryProvider]);
+
+final getStoreBillingBalanceUseCaseProvider = Provider(
+    (ref) =>
+        GetStoreBillingBalanceUseCase(ref.watch(reportsRepositoryProvider)),
+    dependencies: [reportsRepositoryProvider]);

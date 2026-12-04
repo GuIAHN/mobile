@@ -152,3 +152,18 @@ class StoreMetricsBlockedException implements Exception {
   @override
   String toString() => message;
 }
+
+class StoreBillingBalance extends Equatable {
+  const StoreBillingBalance({
+    required this.firmAmount,
+    required this.provisionalAmount,
+    required this.disputedAmount,
+  });
+
+  final double? firmAmount;
+  final double provisionalAmount;
+  final double disputedAmount;
+
+  @override
+  List<Object?> get props => [firmAmount, provisionalAmount, disputedAmount];
+}

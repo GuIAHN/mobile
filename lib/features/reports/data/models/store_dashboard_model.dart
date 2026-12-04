@@ -106,3 +106,27 @@ class StoreResponseStatusModel extends StoreResponseStatus {
     );
   }
 }
+
+class StoreBillingBalanceModel extends StoreBillingBalance {
+  const StoreBillingBalanceModel({
+    required super.firmAmount,
+    required super.provisionalAmount,
+    required super.disputedAmount,
+  });
+
+  factory StoreBillingBalanceModel.fromJson(Map<String, dynamic> json) {
+    double readAmount(Object? bucket) {
+      final amount = bucket is Map ? bucket['amount'] : null;
+      return amount is num ? amount.toDouble() : 0;
+    }
+
+    final payable = json['outstanding'];
+    return StoreBillingBalanceModel(
+      firmAmount: payable is num
+          ? payable.toDouble() + readAmount(json['accruing'])
+          : null,
+      provisionalAmount: readAmount(json['provisional']),
+      disputedAmount: readAmount(json['disputed']),
+    );
+  }
+}

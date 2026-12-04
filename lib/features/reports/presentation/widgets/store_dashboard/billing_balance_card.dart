@@ -11,9 +11,19 @@ class BillingBalanceCard extends StatelessWidget {
   const BillingBalanceCard({
     super.key,
     required this.amount,
+    this.provisionalAmount = 0,
+    this.disputedAmount = 0,
+    this.breakdownStatus,
   });
 
   final double? amount;
+
+  /// Commission of BOUGHT sales still awaiting confirmation (not yet firm).
+  final double provisionalAmount;
+
+  /// Commission paused while support reviews a dispute.
+  final double disputedAmount;
+  final String? breakdownStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -83,9 +93,22 @@ class BillingBalanceCard extends StatelessWidget {
       ),
     );
 
+    final provisionalLabel = provisionalAmount > 0
+        ? 'Comisión provisional ${Formatters.currency(provisionalAmount)}'
+        : null;
+    final disputedLabel = disputedAmount > 0
+        ? 'Comisión en disputa (pausada) ${Formatters.currency(disputedAmount)}'
+        : null;
+
     return Semantics(
       container: true,
-      label: 'Saldo pendiente con GuIA, $formattedAmount. $statusText',
+      label: [
+        'Saldo pendiente con GuIA, $formattedAmount',
+        statusText,
+        breakdownStatus,
+        provisionalLabel,
+        disputedLabel,
+      ].whereType<String>().join('. '),
       child: ExcludeSemantics(
         child: Container(
           key: const Key('store-billing-balance-card'),
@@ -186,6 +209,27 @@ class BillingBalanceCard extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (breakdownStatus != null) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      Text(breakdownStatus!, style: AppTypography.bodySm),
+                    ],
+                    if (provisionalLabel != null || disputedLabel != null) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      if (provisionalLabel != null)
+                        Text(
+                          provisionalLabel,
+                          key: const Key('store-billing-provisional'),
+                          style: AppTypography.bodySm
+                              .copyWith(color: AppColors.textSecondary),
+                        ),
+                      if (disputedLabel != null)
+                        Text(
+                          disputedLabel,
+                          key: const Key('store-billing-disputed'),
+                          style: AppTypography.bodySm
+                              .copyWith(color: AppColors.warningInk),
+                        ),
+                    ],
                   ],
                 ),
               ),

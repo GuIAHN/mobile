@@ -16,6 +16,10 @@ import '../../features/chat/domain/usecases/create_quote_usecase.dart';
 import '../../features/chat/domain/usecases/quote_offer_usecase.dart';
 import '../../features/chat/domain/usecases/buy_offer_usecase.dart';
 import '../../features/chat/domain/usecases/deliver_offer_usecase.dart';
+import '../../features/chat/domain/usecases/confirm_delivery_usecase.dart';
+import '../../features/chat/domain/usecases/object_delivery_usecase.dart';
+import '../../features/chat/domain/usecases/respond_cancellation_request_usecase.dart';
+import '../../features/chat/domain/usecases/withdraw_cancellation_request_usecase.dart';
 import '../../features/chat/domain/usecases/mark_as_read_usecase.dart';
 import '../../features/chat/domain/usecases/cancel_offer_usecase.dart';
 import '../../features/chat/domain/usecases/cancel_sale_by_store_usecase.dart';
@@ -113,6 +117,40 @@ final buyOfferUseCaseProvider = Provider<BuyOfferUseCase>((ref) {
 
 final deliverOfferUseCaseProvider = Provider<DeliverOfferUseCase>((ref) {
   return DeliverOfferUseCase(ref.watch(chatRepositoryProvider));
+}, dependencies: [
+  profileGenerationProvider,
+  chatRepositoryProvider,
+  sessionGenerationProvider
+]);
+
+final confirmDeliveryUseCaseProvider = Provider<ConfirmDeliveryUseCase>((ref) {
+  return ConfirmDeliveryUseCase(ref.watch(chatRepositoryProvider));
+}, dependencies: [
+  profileGenerationProvider,
+  chatRepositoryProvider,
+  sessionGenerationProvider
+]);
+
+final objectDeliveryUseCaseProvider = Provider<ObjectDeliveryUseCase>((ref) {
+  return ObjectDeliveryUseCase(ref.watch(chatRepositoryProvider));
+}, dependencies: [
+  profileGenerationProvider,
+  chatRepositoryProvider,
+  sessionGenerationProvider
+]);
+
+final respondCancellationRequestUseCaseProvider =
+    Provider<RespondCancellationRequestUseCase>((ref) {
+  return RespondCancellationRequestUseCase(ref.watch(chatRepositoryProvider));
+}, dependencies: [
+  profileGenerationProvider,
+  chatRepositoryProvider,
+  sessionGenerationProvider
+]);
+
+final withdrawCancellationRequestUseCaseProvider =
+    Provider<WithdrawCancellationRequestUseCase>((ref) {
+  return WithdrawCancellationRequestUseCase(ref.watch(chatRepositoryProvider));
 }, dependencies: [
   profileGenerationProvider,
   chatRepositoryProvider,

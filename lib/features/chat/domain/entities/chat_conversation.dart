@@ -1,6 +1,7 @@
 import '../../../../core/utils/quote_amounts.dart';
 import 'package:equatable/equatable.dart';
 import '../../../../core/domain/enums/offer_status.dart';
+import '../../../../core/domain/entities/sale_case.dart';
 
 class ChatConversation extends Equatable {
   final String id;
@@ -34,6 +35,10 @@ class ChatConversation extends Equatable {
   final String? cancelSource;
   final String? cancelReason;
   final String? cancelReasonCode;
+  final String? deliverySource;
+  final DateTime? storeMarkedDeliveredAt;
+  final DateTime? consolidationDeadlineAt;
+  final SaleCase? activeCase;
 
   // Pricing Quote Fields
   final bool hasQuote;
@@ -98,6 +103,10 @@ class ChatConversation extends Equatable {
     this.cancelSource,
     this.cancelReason,
     this.cancelReasonCode,
+    this.deliverySource,
+    this.storeMarkedDeliveredAt,
+    this.consolidationDeadlineAt,
+    this.activeCase,
     this.hasQuote = false,
     this.isInquiry = false,
     this.price,
@@ -227,6 +236,10 @@ class ChatConversation extends Equatable {
       cancelSource: cancelSource,
       cancelReason: cancelReason,
       cancelReasonCode: cancelReasonCode,
+      deliverySource: deliverySource,
+      storeMarkedDeliveredAt: storeMarkedDeliveredAt,
+      consolidationDeadlineAt: consolidationDeadlineAt,
+      activeCase: activeCase,
       hasQuote: hasQuote,
       isInquiry: isInquiry,
       price: price,
@@ -288,6 +301,10 @@ class ChatConversation extends Equatable {
         cancelSource,
         cancelReason,
         cancelReasonCode,
+        deliverySource,
+        storeMarkedDeliveredAt,
+        consolidationDeadlineAt,
+        activeCase,
         hasQuote,
         isInquiry,
         price,

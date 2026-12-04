@@ -53,6 +53,13 @@ abstract class ApiEndpoints {
   static const String consumerPurchases = 'me/purchases';
   static String offerCancel(String id) => 'offers/$id/cancel';
   static String offerCancelSale(String id) => 'offers/$id/cancel-sale';
+  static String offerConfirmDelivery(String id) =>
+      'offers/$id/confirm-delivery';
+  static String offerObjectDelivery(String id) => 'offers/$id/object-delivery';
+  static String offerRespondCancelRequest(String id) =>
+      'offers/$id/cancellation-request/respond';
+  static String offerWithdrawCancelRequest(String id) =>
+      'offers/$id/cancellation-request/withdraw';
 
   // ── Subida de imágenes ────────────────────────────────────────────────────
   static const String requestImageUpload = 'upload/requests';
@@ -67,6 +74,7 @@ abstract class ApiEndpoints {
   static String trackAdClick(String id) => 'ads/$id/click';
 
   // ── Reports / Dashboard ───────────────────────────────────────────────────
+  static const String storeBillingBalance = 'billing/me/balance';
   static const String storeDashboard = 'reports/store/dashboard';
   static const String storeResponseStatus = 'reports/store/response-status';
   static String storeMetric(String metricId) =>

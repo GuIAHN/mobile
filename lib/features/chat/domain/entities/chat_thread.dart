@@ -1,5 +1,6 @@
 import '../../../../core/domain/entities/store_seller.dart';
 import 'quoted_request.dart';
+import '../../../../core/domain/entities/sale_case.dart';
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/domain/enums/service_type.dart';
@@ -49,6 +50,10 @@ class ChatThread extends Equatable {
   final bool hasOffer;
   final String? offerId;
   final String? offerStatus;
+  final DateTime? consolidationDeadlineAt;
+  final DateTime? storeMarkedDeliveredAt;
+  final String? deliverySource;
+  final SaleCase? activeCase;
   final double? offerPrice;
   final int quantity;
   final double? unitPrice;
@@ -114,6 +119,10 @@ class ChatThread extends Equatable {
     this.hasOffer = false,
     this.offerId,
     this.offerStatus,
+    this.consolidationDeadlineAt,
+    this.storeMarkedDeliveredAt,
+    this.deliverySource,
+    this.activeCase,
     this.offerPrice,
     this.quantity = 1,
     this.unitPrice,
@@ -212,6 +221,10 @@ class ChatThread extends Equatable {
         hasOffer,
         offerId,
         offerStatus,
+        consolidationDeadlineAt,
+        storeMarkedDeliveredAt,
+        deliverySource,
+        activeCase,
         offerPrice,
         quantity,
         unitPrice,

@@ -14,6 +14,7 @@ import '../../../../../shared/widgets/staggered_entrance.dart';
 import '../../providers/reports_provider.dart';
 import '../../../domain/entities/store_dashboard.dart';
 import 'billing_balance_card.dart';
+import '../../providers/store_billing_balance_provider.dart';
 
 class StoreDashboardView extends ConsumerWidget {
   const StoreDashboardView({super.key});
@@ -48,6 +49,7 @@ class StoreDashboardView extends ConsumerWidget {
     final funnelMetric = dashboard.metricById('M-T03');
     final outstandingBalanceMetric = dashboard.metricById('M-T10');
     final outstandingBalance = _metricValue(outstandingBalanceMetric);
+    final balance = ref.watch(storeBillingBalanceProvider);
 
     List<DashboardFunnelStep> funnelSteps = [];
     if (funnelMetric != null) {
@@ -144,7 +146,16 @@ class StoreDashboardView extends ConsumerWidget {
         children: [
           StaggeredEntrance(
             index: 0,
-            child: BillingBalanceCard(amount: outstandingBalance),
+            child: BillingBalanceCard(
+              amount: balance.valueOrNull?.firmAmount ?? outstandingBalance,
+              provisionalAmount: balance.valueOrNull?.provisionalAmount ?? 0,
+              disputedAmount: balance.valueOrNull?.disputedAmount ?? 0,
+              breakdownStatus: balance.hasValue
+                  ? null
+                  : balance.hasError
+                      ? 'No pudimos consultar las comisiones por confirmar.'
+                      : 'Consultando comisiones por confirmar…',
+            ),
           ),
           const SizedBox(height: AppSpacing.xl2),
           DashboardSectionHeader(

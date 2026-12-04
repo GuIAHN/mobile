@@ -68,6 +68,9 @@ NotificationType _typeForTipo(String tipo) {
     case 'settlement.rejected':
     case 'offer.cancelled':
       return NotificationType.error;
+    case 'offer.delivery_reminder':
+    case 'sale_case.opened':
+    case 'sale_case.escalated':
     case 'search.no_store_available':
       return NotificationType.warning;
     case 'user.approved':

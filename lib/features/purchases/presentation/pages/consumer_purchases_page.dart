@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/di/chat_dependencies.dart';
 import '../../../../core/providers/paged_list_notifier.dart';
+import '../../../../core/utils/extensions.dart';
+import '../../../../shared/refresh/app_data_refresh.dart';
 import '../../../../shared/widgets/paged_list_body.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -29,6 +32,7 @@ class ConsumerPurchasesPage extends ConsumerStatefulWidget {
 class _ConsumerPurchasesPageState extends ConsumerState<ConsumerPurchasesPage> {
   final _searchController = TextEditingController();
   String _query = '';
+  final _confirmingOfferIds = <String>{};
 
   @override
   void dispose() {
@@ -190,6 +194,18 @@ class _ConsumerPurchasesPageState extends ConsumerState<ConsumerPurchasesPage> {
                 index: index,
                 child: ConsumerPurchaseCard(
                   purchase: purchase,
+                  confirmingReceipt:
+                      _confirmingOfferIds.contains(purchase.offerId),
+                  onConfirmReceipt: purchase.status == PurchaseStatus.bought &&
+                          purchase.activeCase == null &&
+                          purchase.offerId?.trim().isNotEmpty == true
+                      ? () => _confirmReceipt(purchase.offerId!)
+                      : null,
+                  onOpenChat: purchase.status == PurchaseStatus.bought &&
+                          purchase.conversationId?.trim().isNotEmpty == true
+                      ? () => context.push(RouteNames.chatConversationPath(
+                          purchase.conversationId!))
+                      : null,
                   onReview: _hasReviewAction(purchase)
                       ? () => _openReview(purchase)
                       : null,
@@ -200,6 +216,29 @@ class _ConsumerPurchasesPageState extends ConsumerState<ConsumerPurchasesPage> {
         ),
       ],
     );
+  }
+
+  Future<void> _confirmReceipt(String offerId) async {
+    if (!_confirmingOfferIds.add(offerId)) return;
+    setState(() {});
+    try {
+      final result = await ref.read(confirmDeliveryUseCaseProvider)(offerId);
+      if (!mounted) return;
+      final refresh = result.fold((failure) {
+        context.showSnackBar(failure.message, isError: true);
+        return failure.code == 409;
+      }, (_) {
+        context.showSnackBar('Recepción confirmada.');
+        return true;
+      });
+      if (refresh) {
+        ref
+            .read(appDataRefreshProvider.notifier)
+            .refresh({AppDataArea.purchases});
+      }
+    } finally {
+      if (mounted) setState(() => _confirmingOfferIds.remove(offerId));
+    }
   }
 
   bool _hasReviewAction(ConsumerPurchase purchase) {

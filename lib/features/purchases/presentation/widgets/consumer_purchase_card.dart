@@ -13,17 +13,34 @@ class ConsumerPurchaseCard extends StatelessWidget {
     super.key,
     required this.purchase,
     this.onReview,
+    this.onConfirmReceipt,
+    this.onOpenChat,
+    this.confirmingReceipt = false,
   });
 
   final ConsumerPurchase purchase;
   final VoidCallback? onReview;
+  final VoidCallback? onConfirmReceipt;
+  final VoidCallback? onOpenChat;
+  final bool confirmingReceipt;
 
   String get _statusLabel => switch (purchase.status) {
-        PurchaseStatus.bought => 'POR RECIBIR',
+        PurchaseStatus.bought => _boughtLabel,
         PurchaseStatus.delivered => 'ENTREGADA',
         PurchaseStatus.cancelled => 'CANCELADA',
         PurchaseStatus.unknown => 'COMPRA ACTUALIZADA',
       };
+
+  String get _boughtLabel {
+    final c = purchase.activeCase;
+    if (c != null) {
+      return c.isEscalated ? 'EN REVISIÓN' : 'CANCELACIÓN PENDIENTE';
+    }
+    if (purchase.storeMarkedDeliveredAt != null) return 'CONFIRMA TU ENTREGA';
+    return purchase.consolidationDeadlineAt == null
+        ? 'POR RECIBIR'
+        : 'POR CONFIRMAR';
+  }
 
   Color get _statusColor => switch (purchase.status) {
         PurchaseStatus.delivered => AppColors.success,
@@ -281,9 +298,71 @@ class ConsumerPurchaseCard extends StatelessWidget {
                 ],
               ],
             ),
+          if (purchase.status == PurchaseStatus.bought) ...[
+            const SizedBox(height: AppSpacing.md),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _boughtDetails(),
+                style: AppTypography.bodySm,
+              ),
+            ),
+            if (onConfirmReceipt != null || onOpenChat != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    if (onConfirmReceipt != null)
+                      ElevatedButton(
+                        onPressed: confirmingReceipt ? null : onConfirmReceipt,
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: AppColors.textOnPrimary,
+                        ),
+                        child: Text(
+                            confirmingReceipt ? 'Confirmando…' : 'Ya recibí'),
+                      ),
+                    if (onOpenChat != null)
+                      OutlinedButton(
+                        onPressed: onOpenChat,
+                        style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, 48)),
+                        child: Text(purchase.activeCase
+                                    ?.isAwaitingMyResponse(isStore: false) ==
+                                true
+                            ? 'Responder en el chat'
+                            : 'Ver en el chat'),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );
+  }
+
+  String _boughtDetails() {
+    final saleCase = purchase.activeCase;
+    if (saleCase?.isEscalated == true) {
+      return 'Soporte está revisando tu compra.';
+    }
+    if (saleCase != null) return 'Cancelación pendiente de respuesta.';
+    final deadline = purchase.consolidationDeadlineAt;
+    final date = deadline == null ? null : Formatters.localDate(deadline);
+    if (purchase.storeMarkedDeliveredAt != null) {
+      return date == null
+          ? 'Entrega marcada. Tienes 48 horas para objetar.'
+          : 'Entrega marcada. Puedes objetar hasta el $date.';
+    }
+    return date == null
+        ? 'Entrega por confirmar.'
+        : 'Confirma la entrega antes del $date.';
   }
 }
 

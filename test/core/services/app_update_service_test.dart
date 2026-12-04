@@ -59,6 +59,8 @@ void main() {
       storeController: UpgraderStoreController(
         onAndroid: () => store,
         oniOS: () => store,
+        onLinux: () => store,
+        onWindows: () => store,
         onMacOS: () => store,
       ),
     );

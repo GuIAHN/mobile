@@ -18,7 +18,7 @@ import '../../../../shared/utils/buyer_identity.dart';
 import '../widgets/chat_message_bubble.dart';
 import '../widgets/chat_message_composer.dart';
 import '../widgets/active_offer_header_card.dart';
-import '../widgets/chat_purchase_actions.dart';
+import '../widgets/sale_consensus_banner.dart';
 import '../widgets/confirm_purchase_dialog.dart';
 import '../widgets/purchase_price_changed_dialog.dart';
 import '../widgets/cancel_purchase_dialog.dart';
@@ -63,8 +63,7 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
   RequestUnavailableFailure? _unavailableFailure;
   bool _isDeclining = false;
   bool _declinedLocally = false;
-  bool _isCancelling = false;
-  bool _isDelivering = false;
+  bool _isConsensusBusy = false;
   bool _isBuying = false;
   bool _mustRefreshOffer = false;
   ChatConversation? _purchaseSnapshot;
@@ -170,12 +169,17 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
           });
           await _reviewChangedPrice();
         } else {
-          context.showSnackBar('Error: ${failure.message}', isError: true);
+          context.showSnackBar(failure.message, isError: true);
         }
       }, (_) async {
-        final updated = await ref
-            .read(getConversationDetailsUseCaseProvider)(widget.conversationId);
-        final fresh = updated.fold((_) => details, (value) => value);
+        var fresh = details;
+        try {
+          fresh = await ref.refresh(
+            chatConversationDetailsProvider(widget.conversationId).future,
+          );
+        } catch (_) {
+          // The purchase succeeded even if its updated contact details did not load.
+        }
         if (!mounted) return;
         await StoreContactSheet.show(context,
             details: fresh, isPostPurchase: true);
@@ -386,107 +390,103 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
     ref.invalidate(chatConversationsProvider(requestId));
   }
 
-  Future<void> _cancelPurchase(
-    ChatConversation details, {
-    required bool isStore,
-  }) async {
-    if (_isCancelling ||
-        _isDelivering ||
-        details.offerId == null ||
-        details.offerStatus != 'BOUGHT') {
-      return;
-    }
-
+  Future<void> _cancelPurchase(String offerId, {required bool isStore}) async {
+    if (_isConsensusBusy) return;
+    const success = 'Solicitud de cancelación enviada.';
     if (isStore) {
       final selection = await NonDeliveryDialog.show(context);
       if (selection == null || !mounted) return;
-      setState(() => _isCancelling = true);
-      try {
-        final result = await ref.read(cancelSaleByStoreUseCaseProvider)(
-          details.offerId!,
+      return _runConsensus(
+        () => ref.read(cancelSaleByStoreUseCaseProvider)(
+          offerId,
           reasonCode: selection.reasonCode,
           note: selection.note,
-        );
-        _handleCancellationResult(result);
-      } finally {
-        if (mounted) setState(() => _isCancelling = false);
-      }
-      return;
-    } else {
-      final confirmation = await CancelPurchaseDialog.show(context);
-      if (confirmation == null || !mounted) return;
-      setState(() => _isCancelling = true);
-      try {
-        final result = await ref.read(cancelOfferUseCaseProvider)(
-          details.offerId!,
-          reason: confirmation.reason,
-        );
-        _handleCancellationResult(result);
-      } finally {
-        if (mounted) setState(() => _isCancelling = false);
-      }
-    }
-  }
-
-  void _handleCancellationResult(Either<Failure, void> result) {
-    result.fold(
-      (failure) {
-        if (mounted) {
-          context.showSnackBar(
-            failure.code == 409
-                ? 'La compra cambió de estado. Actualizamos la información.'
-                : 'No se pudo cancelar: ${failure.message}',
-            isError: true,
-          );
-        }
-      },
-      (_) {},
-    );
-    ref.invalidate(chatConversationDetailsProvider(widget.conversationId));
-    ref.invalidate(myConversationsProvider);
-    ref.invalidate(consumerRequestsProvider);
-    ref.invalidate(storeSalesRequestsProvider);
-    ref.invalidate(storeRequestsByStatusProvider);
-    ref.invalidate(requestDetailProvider);
-    ref.invalidate(chatConversationsProvider);
-    ref
-        .read(appDataRefreshProvider.notifier)
-        .refresh({AppDataArea.salesMetrics});
-  }
-
-  Future<void> _deliverOffer(ChatConversation details) async {
-    if (_isDelivering || _isCancelling || details.offerId == null) return;
-
-    setState(() => _isDelivering = true);
-    try {
-      final result = await ref.read(deliverOfferUseCaseProvider)(
-        details.offerId!,
+        ),
+        successMessage: success,
       );
+    }
 
-      result.fold(
-        (failure) {
-          if (mounted) {
-            context.showSnackBar(
-              'Error: ${failure.message}',
-              isError: true,
-            );
-          }
-        },
-        (_) {
-          ref.invalidate(
-            chatConversationDetailsProvider(widget.conversationId),
-          );
-          ref.invalidate(myConversationsProvider);
-          ref.invalidate(storeSalesRequestsProvider);
-          ref.invalidate(storeRequestsByStatusProvider);
-          ref
-              .read(appDataRefreshProvider.notifier)
-              .refresh({AppDataArea.salesMetrics});
-        },
+    final selection = await CancelPurchaseDialog.show(context);
+    if (selection == null || !mounted) return;
+    return _runConsensus(
+      () => ref.read(cancelOfferUseCaseProvider)(offerId,
+          reason: selection.reason),
+      successMessage: success,
+    );
+  }
+
+  Future<void> _objectDelivery(String offerId) async {
+    if (_isConsensusBusy) return;
+    final selection =
+        await CancelPurchaseDialog.show(context, deliveryObjection: true);
+    if (selection == null || !mounted) return;
+    return _runConsensus(
+      () => ref.read(objectDeliveryUseCaseProvider)(offerId,
+          note: selection.reason),
+      successMessage: 'Soporte recibió tu reporte.',
+    );
+  }
+
+  Future<void> _runConsensus(
+    Future<Either<Failure, void>> Function() action, {
+    String? successMessage,
+  }) async {
+    if (_isConsensusBusy) return;
+    setState(() => _isConsensusBusy = true);
+    try {
+      final result = await action();
+      if (!mounted) return;
+      final refresh = result.fold((failure) {
+        context.showSnackBar(failure.message, isError: true);
+        return failure.code == 409;
+      }, (_) {
+        if (successMessage != null) context.showSnackBar(successMessage);
+        return true;
+      });
+      if (!refresh) return;
+      ref.invalidate(chatConversationDetailsProvider(widget.conversationId));
+      ref.invalidate(myConversationsProvider);
+      ref.invalidate(consumerRequestsProvider);
+      ref.invalidate(storeSalesRequestsProvider);
+      ref.invalidate(storeRequestsByStatusProvider);
+      ref.invalidate(requestDetailProvider);
+      ref.invalidate(chatConversationsProvider);
+      ref.read(appDataRefreshProvider.notifier).refresh(
+        {AppDataArea.purchases, AppDataArea.salesMetrics},
       );
     } finally {
-      if (mounted) setState(() => _isDelivering = false);
+      if (mounted) setState(() => _isConsensusBusy = false);
     }
+  }
+
+  Widget _buildSaleConsensus(ChatConversation details,
+      {required bool isStore, required bool refreshing}) {
+    final offerId = details.offerId!;
+    return SaleConsensusBanner(
+      details: details,
+      isStore: isStore,
+      busy: _isConsensusBusy || refreshing,
+      submitting: _isConsensusBusy,
+      onRequestCancellation: () => _cancelPurchase(offerId, isStore: isStore),
+      onMarkDelivered: () => _runConsensus(
+        () => ref.read(deliverOfferUseCaseProvider)(offerId),
+        successMessage:
+            'Marcaste la entrega. El comprador tiene 48 horas para responder.',
+      ),
+      onConfirmReceipt: () => _runConsensus(
+        () => ref.read(confirmDeliveryUseCaseProvider)(offerId),
+        successMessage: 'Recepción confirmada.',
+      ),
+      onObjectDelivery: () => _objectDelivery(offerId),
+      onRespond: (action) => _runConsensus(
+        () => ref.read(respondCancellationRequestUseCaseProvider)(offerId,
+            action: action),
+      ),
+      onWithdraw: () => _runConsensus(
+        () => ref.read(withdrawCancellationRequestUseCaseProvider)(offerId),
+        successMessage: 'Retiraste la solicitud de cancelación.',
+      ),
+    );
   }
 
   Future<void> _declineFromChat(ChatConversation details) async {
@@ -614,25 +614,6 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
                     .clamp(0, double.infinity) *
                 3,
         actions: [
-          if (_unavailableFailure == null &&
-              !detailsAsync.isLoading &&
-              !detailsAsync.hasError &&
-              details?.offerId != null &&
-              details?.offerStatus == 'BOUGHT')
-            ChatPurchaseActions(
-              isStore: isStore,
-              isCancelling: _isCancelling,
-              isDelivering: _isDelivering,
-              onCancel: () {
-                final current = ref.read(
-                    chatConversationDetailsProvider(widget.conversationId));
-                if (!current.isLoading &&
-                    !current.hasError &&
-                    current.valueOrNull?.offerStatus == 'BOUGHT') {
-                  _cancelPurchase(current.requireValue, isStore: isStore);
-                }
-              },
-            ),
           if (sellerHeader != null)
             ConstrainedBox(
                 constraints: BoxConstraints(
@@ -648,7 +629,7 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
                   key: const Key('edit-offer-button'),
                   onPressed: _isQuoting ||
                           _quoteEditorOpen ||
-                          _isCancelling ||
+                          _isConsensusBusy ||
                           _isDeclining
                       ? null
                       : () => _quoteFromChat(
@@ -957,6 +938,24 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
                                 ),
                               ),
 
+                            if (_unavailableFailure == null &&
+                                details?.offerStatus == 'BOUGHT' &&
+                                details?.offerId != null)
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight: constraints.maxHeight * .50,
+                                ),
+                                child: SingleChildScrollView(
+                                  primary: false,
+                                  child: _buildSaleConsensus(
+                                    details!,
+                                    isStore: isStore,
+                                    refreshing: detailsAsync.isLoading ||
+                                        detailsAsync.hasError,
+                                  ),
+                                ),
+                              ),
+
                             // ── Active Offer Header ─────────────────────────────────────────
                             if (_unavailableFailure == null &&
                                 (detailsAsync.valueOrNull ?? _purchaseSnapshot)
@@ -964,7 +963,10 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
                                     true)
                               ConstrainedBox(
                                 constraints: BoxConstraints(
-                                    maxHeight: constraints.maxHeight * 0.6),
+                                    maxHeight: constraints.maxHeight *
+                                        (details?.offerStatus == 'BOUGHT'
+                                            ? .32
+                                            : .60)),
                                 child: SingleChildScrollView(
                                   key: const Key('active-offer-scroll'),
                                   child: ActiveOfferHeaderCard(
@@ -1004,8 +1006,6 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
                                         ? null
                                         : () => ref.invalidate(
                                             requestDetailProvider(requestKey)),
-                                    isCancelling: _isCancelling,
-                                    isDelivering: _isDelivering,
                                     isBuying: _isBuying,
                                     requiresPriceRefresh: _mustRefreshOffer,
                                     onBuyPressed: (widget.reviewOfferUpdate &&
@@ -1016,8 +1016,6 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
                                         : () => _buyOffer(
                                             (detailsAsync.valueOrNull ??
                                                 _purchaseSnapshot)!),
-                                    onDeliverPressed: () => _deliverOffer(
-                                        detailsAsync.valueOrNull!),
                                     onReviewPressed: () async {
                                       final details = detailsAsync.valueOrNull!;
                                       final res = await context.push<bool>(
