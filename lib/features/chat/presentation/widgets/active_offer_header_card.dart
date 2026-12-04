@@ -13,7 +13,7 @@ import '../../../../shared/utils/subcategory_presentation.dart';
 import '../../domain/entities/chat_conversation.dart';
 import '../../domain/entities/non_delivery_reason.dart';
 import '_atoms/offer_price_breakdown.dart';
-import 'store_contact_sheet.dart';
+import 'purchased_offer_summary.dart';
 import 'offer_details_sheet.dart';
 
 class ActiveOfferHeaderCard extends StatefulWidget {
@@ -76,17 +76,81 @@ class _ActiveOfferHeaderCardState extends State<ActiveOfferHeaderCard> {
     final isDelivered = details.offerStatus == 'DELIVERED';
     final isCancelled = details.offerStatus == 'CANCELLED';
     final isDeclined = details.declinedAt != null;
+    final photo = _OfferPhoto(
+      imageUrl: showsRequestPhotos
+          ? widget.requestPhotoUrls.firstOrNull
+          : details.offerPhotos.firstOrNull,
+      title: itemTitle,
+      compact: isBought,
+      photoCount: showsRequestPhotos
+          ? widget.requestPhotoUrls.length
+          : details.offerPhotos.length,
+      semanticLabel: showsRequestPhotos ? 'Ver fotos de la solicitud' : null,
+      onPressed: showsRequestPhotos && widget.requestPhotoUrls.isNotEmpty
+          ? () => RequestPhotoGallery.showViewer(context,
+              urls: widget.requestPhotoUrls)
+          : details.offerPhotos.isNotEmpty
+              ? () => RequestPhotoGallery.showViewer(context,
+                  urls: details.offerPhotos)
+              : null,
+    );
+    final photoStatus = <Widget>[
+      if (isStore &&
+          widget.onRetryRequestPhotos != null &&
+          (widget.requestPhotosLoading ||
+              widget.requestPhotosFailed ||
+              widget.requestPhotoUrls.isEmpty)) ...[
+        const SizedBox(height: 8),
+        if (widget.requestPhotosLoading)
+          Semantics(
+              liveRegion: true,
+              child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text('Cargando fotos de la solicitud…',
+                      style: AppTypography.bodySm))),
+        if (widget.requestPhotosFailed) ...[
+          Semantics(
+              liveRegion: true,
+              child: Text('No pudimos cargar las fotos de la solicitud.',
+                  style: AppTypography.bodySm
+                      .copyWith(color: AppColors.errorInk))),
+          OutlinedButton(
+              onPressed: widget.onRetryRequestPhotos,
+              style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  foregroundColor: AppColors.textPrimary,
+                  textStyle: AppTypography.label),
+              child: const Text('Reintentar fotos')),
+        ] else if (!widget.requestPhotosLoading &&
+            widget.requestPhotoUrls.isEmpty)
+          Text('Esta solicitud no tiene fotos adjuntas.',
+              style: AppTypography.bodySm),
+      ]
+    ];
+    if (isBought) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (widget.updateNotice != null) widget.updateNotice!,
+          PurchasedOfferSummary(
+              details: details,
+              title: itemTitle,
+              photo: photo,
+              isStore: isStore,
+              sellerControl: widget.sellerControl),
+          ...photoStatus,
+        ]),
+      );
+    }
     final statusLabel = isCancelled
         ? 'COMPRA CANCELADA'
         : isDelivered
             ? 'OFERTA ENTREGADA'
-            : isBought
-                ? 'COMPRA CONFIRMADA'
-                : isDeclined
-                    ? 'SOLICITUD DECLINADA'
-                    : details.isInquiry
-                        ? 'CONSULTA ABIERTA'
-                        : 'OFERTA COTIZADA';
+            : isDeclined
+                ? 'SOLICITUD DECLINADA'
+                : details.isInquiry
+                    ? 'CONSULTA ABIERTA'
+                    : 'OFERTA COTIZADA';
     final usesNeutralStatus = isDeclined || details.isInquiry;
     final usesStackedSummary = MediaQuery.sizeOf(context).width < 360 ||
         MediaQuery.textScalerOf(context).scale(1) > 1.25;
@@ -121,26 +185,7 @@ class _ActiveOfferHeaderCardState extends State<ActiveOfferHeaderCard> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _OfferPhoto(
-                      imageUrl: showsRequestPhotos
-                          ? widget.requestPhotoUrls.firstOrNull
-                          : details.offerPhotos.firstOrNull,
-                      title: itemTitle,
-                      photoCount: showsRequestPhotos
-                          ? widget.requestPhotoUrls.length
-                          : details.offerPhotos.length,
-                      semanticLabel: showsRequestPhotos
-                          ? 'Ver fotos de la solicitud'
-                          : null,
-                      onPressed: showsRequestPhotos &&
-                              widget.requestPhotoUrls.isNotEmpty
-                          ? () => RequestPhotoGallery.showViewer(context,
-                              urls: widget.requestPhotoUrls)
-                          : details.offerPhotos.isNotEmpty
-                              ? () => RequestPhotoGallery.showViewer(context,
-                                  urls: details.offerPhotos)
-                              : null,
-                    ),
+                    photo,
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -294,39 +339,7 @@ class _ActiveOfferHeaderCardState extends State<ActiveOfferHeaderCard> {
                   ),
                 ],
 
-                if (isStore &&
-                    widget.onRetryRequestPhotos != null &&
-                    (widget.requestPhotosLoading ||
-                        widget.requestPhotosFailed ||
-                        widget.requestPhotoUrls.isEmpty)) ...[
-                  const SizedBox(height: 8),
-                  if (widget.requestPhotosLoading)
-                    Semantics(
-                        liveRegion: true,
-                        child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Text('Cargando fotos de la solicitud…',
-                                style: AppTypography.bodySm))),
-                  if (widget.requestPhotosFailed) ...[
-                    Semantics(
-                        liveRegion: true,
-                        child: Text(
-                            'No pudimos cargar las fotos de la solicitud.',
-                            style: AppTypography.bodySm
-                                .copyWith(color: AppColors.errorInk))),
-                    OutlinedButton(
-                        onPressed: widget.onRetryRequestPhotos,
-                        style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                            foregroundColor: AppColors.textPrimary,
-                            textStyle: AppTypography.label),
-                        child: const Text('Reintentar fotos')),
-                  ] else if (!widget.requestPhotosLoading &&
-                      widget.requestPhotoUrls.isEmpty)
-                    Text('Esta solicitud no tiene fotos adjuntas.',
-                        style: AppTypography.bodySm),
-                ],
-
+                ...photoStatus,
                 if (isStore)
                   TextButton(
                       key: const Key('view-offer-details'),
@@ -442,17 +455,14 @@ class _ActiveOfferHeaderCardState extends State<ActiveOfferHeaderCard> {
 
                 // ── Botones / Banners de Acción Contextuales ──────────────
                 if (details.offerId != null) ...[
-                  if (!isStore ||
-                      isBought ||
-                      isDelivered ||
-                      isCancelled ||
-                      isDeclined)
+                  if (!isStore || isDelivered || isCancelled || isDeclined)
                     const SizedBox(height: 12),
 
                   // 1. Consumidor: Comprar Ahora (solo si ya hay precio)
                   if (!isStore &&
                       !details.isInquiry &&
-                      (!isBought && !isDelivered && !isCancelled))
+                      !isDelivered &&
+                      !isCancelled)
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
@@ -501,79 +511,6 @@ class _ActiveOfferHeaderCardState extends State<ActiveOfferHeaderCard> {
                           ),
                         ),
                       ),
-                    )
-
-                  // 2. Consumidor: Esperando entrega + Acciones Directas de Contacto
-                  else if (!isStore && isBought)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              vertical: 8, horizontal: 12),
-                          decoration: BoxDecoration(
-                            color:
-                                AppColors.successLight.withValues(alpha: 0.4),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                                color:
-                                    AppColors.success.withValues(alpha: 0.3)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.check_circle_outline_rounded,
-                                  size: 16, color: AppColors.successInk),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  'Compra en proceso • Contacta a la tienda',
-                                  textAlign: TextAlign.center,
-                                  style: GoogleFonts.hankenGrotesk(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.successInk,
-                                    height: 1.3,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          height: 48,
-                          child: OutlinedButton.icon(
-                            onPressed: () => StoreContactSheet.show(
-                              context,
-                              details: details,
-                              isPostPurchase: false,
-                            ),
-                            icon: const AppLineIcon(
-                              AppIcons.store,
-                              size: AppIconSize.inline,
-                              color: AppColors.primary,
-                            ),
-                            label: Text(
-                              'Ver datos de la tienda',
-                              style: GoogleFonts.hankenGrotesk(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.primary,
-                              side: const BorderSide(
-                                color: AppColors.primary,
-                                width: 1.5,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(32),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
                     )
                   else if (isDelivered)
                     _buildReviewSection(context, details, isStore)
@@ -761,6 +698,7 @@ class _OfferPhoto extends StatelessWidget {
   final VoidCallback? onPressed;
   final String? semanticLabel;
   final int photoCount;
+  final bool compact;
 
   const _OfferPhoto({
     required this.imageUrl,
@@ -768,6 +706,7 @@ class _OfferPhoto extends StatelessWidget {
     this.onPressed,
     this.semanticLabel,
     this.photoCount = 1,
+    this.compact = false,
   });
 
   @override
@@ -775,7 +714,7 @@ class _OfferPhoto extends StatelessWidget {
     final resolvedImageUrl = resolveMediaUrl(imageUrl);
     final hasImage = resolvedImageUrl != null;
     final content = SizedBox.square(
-      dimension: 58,
+      dimension: compact ? 48 : 58,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
         child: DecoratedBox(
@@ -789,25 +728,27 @@ class _OfferPhoto extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     RequestPhotoImage(url: resolvedImageUrl, fit: BoxFit.cover),
-                    Positioned(
-                      right: 4,
-                      bottom: 4,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: AppColors.textPrimary.withValues(alpha: 0.76),
-                          borderRadius: BorderRadius.circular(8),
+                    if (!compact || photoCount > 1)
+                      Positioned(
+                        right: 4,
+                        bottom: 4,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color:
+                                AppColors.textPrimary.withValues(alpha: 0.76),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: photoCount > 1
+                                  ? Text('$photoCount',
+                                      style: AppTypography.bodySm
+                                          .copyWith(color: Colors.white))
+                                  : const AppLineIcon(AppIcons.externalLink,
+                                      size: AppIconSize.inline,
+                                      color: Colors.white)),
                         ),
-                        child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: photoCount > 1
-                                ? Text('$photoCount',
-                                    style: AppTypography.bodySm
-                                        .copyWith(color: Colors.white))
-                                : const AppLineIcon(AppIcons.externalLink,
-                                    size: AppIconSize.inline,
-                                    color: Colors.white)),
                       ),
-                    ),
                   ],
                 )
               : const Center(

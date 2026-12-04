@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
+import 'package:guiautomotriz_mobile/core/theme/app_theme.dart';
+import '../../../home/presentation/widgets/sprint1_accessibility_test.dart'
+    as qa;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -26,7 +29,8 @@ class _Repository extends Mock implements ChatRepository {}
 
 class _Socket extends Mock implements SocketService {}
 
-ChatConversation offer(double subtotal, {String status = 'SENT'}) =>
+ChatConversation offer(double subtotal,
+        {String status = 'SENT', DateTime? markedAt}) =>
     ChatConversation(
       id: 'c',
       threadId: 'r',
@@ -36,6 +40,8 @@ ChatConversation offer(double subtotal, {String status = 'SENT'}) =>
       lastMessageAt: DateTime.utc(2026, 11, 12),
       offerId: 'o',
       offerStatus: status,
+      storeMarkedDeliveredAt: markedAt,
+      consolidationDeadlineAt: markedAt?.add(const Duration(hours: 48)),
       hasQuote: true,
       price: subtotal,
       deliveryCost: 5,
@@ -43,6 +49,7 @@ ChatConversation offer(double subtotal, {String status = 'SENT'}) =>
     );
 
 void main() {
+  setUpAll(qa.loadQaFonts);
   late _Repository repository;
   late _Socket socket;
   late Either<Failure, ChatConversation> response;
@@ -83,6 +90,7 @@ void main() {
         socketServiceProvider.overrideWithValue(socket),
       ],
       child: MaterialApp(
+        theme: AppTheme.light(),
         builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
                 disableAnimations: true,
@@ -96,6 +104,32 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
+  }
+
+  for (final (width, scale) in [(320.0, 2.0), (390.0, 1.0), (430.0, 1.0)]) {
+    testWidgets(
+        'purchase header preserves actions at width $width and scale $scale',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 800);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      response = Right(
+          offer(50, status: 'BOUGHT', markedAt: DateTime.utc(2026, 12, 3)));
+      await open(tester, textScale: scale);
+      if (scale == 1) {
+        expect(
+            tester.getSize(find.byKey(const Key('active-offer-scroll'))).height,
+            lessThan(200));
+      }
+      final confirm = find.byKey(const Key('consensus-confirm-receipt'));
+      await tester.ensureVisible(confirm);
+      expect(tester.getSize(confirm).height, greaterThanOrEqualTo(48));
+      await tester.tap(find.byTooltip('Ver datos de la tienda'));
+      await tester.pumpAndSettle();
+      expect(find.byType(StoreContactSheet), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   Future<void> confirm(WidgetTester tester) async {

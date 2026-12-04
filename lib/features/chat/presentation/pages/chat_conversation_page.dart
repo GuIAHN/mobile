@@ -606,6 +606,64 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
         : details?.participantName;
     final hideBuyerIdentity =
         isStore && !BuyerIdentity.isRevealed(details?.offerStatus);
+    final offer = details ?? _purchaseSnapshot;
+    final showConsensus = _unavailableFailure == null &&
+        details != null &&
+        details.offerStatus == 'BOUGHT' &&
+        details.offerId != null;
+    final offerCard = _unavailableFailure == null &&
+            offer != null &&
+            offer.hasQuote
+        ? ActiveOfferHeaderCard(
+            details: offer,
+            isStore: isStore,
+            sellerControl: isStore && request?.offerId != null
+                ? StoreSellersScope.maybeOf(context)?.offerSeller(
+                    request!.offerId!, request.seller, request.canChangeSeller)
+                : null,
+            updateNotice: widget.reviewOfferUpdate ||
+                    (detailsAsync.hasError && !_mustRefreshOffer)
+                ? OfferUpdatedNotice(
+                    actualUpdate: widget.reviewOfferUpdate,
+                    fields: widget.updatedFields,
+                    loading: detailsAsync.isLoading,
+                    failed: detailsAsync.hasError,
+                    onRetry: () => ref.invalidate(
+                        chatConversationDetailsProvider(widget.conversationId)))
+                : null,
+            requestPhotoUrls: requestPhotos,
+            requestPhotosLoading:
+                requestAsync?.isLoading == true && !requestAsync!.hasValue,
+            requestPhotosFailed: requestAsync?.hasError == true ||
+                (requestAsync?.hasValue == true && request == null),
+            onRetryRequestPhotos: requestKey == null
+                ? null
+                : () => ref.invalidate(requestDetailProvider(requestKey)),
+            isBuying: _isBuying,
+            requiresPriceRefresh: _mustRefreshOffer,
+            onBuyPressed:
+                (widget.reviewOfferUpdate && detailsAsync.isLoading) ||
+                        (detailsAsync.hasError && !_mustRefreshOffer)
+                    ? null
+                    : () => _buyOffer(offer),
+            onReviewPressed: () async {
+              final details = detailsAsync.valueOrNull!;
+              final res = await context.push<bool>(
+                RouteNames.reviewEditorPath(
+                  targetId: details.storeUserId,
+                  offerId: details.offerId,
+                  conversationId: widget.conversationId,
+                  providerName: details.participantName,
+                ),
+              );
+              if (res == true && mounted) {
+                ref.invalidate(
+                    chatConversationDetailsProvider(widget.conversationId));
+                ref.invalidate(myConversationsProvider);
+              }
+            },
+          )
+        : null;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -614,6 +672,14 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
                     .clamp(0, double.infinity) *
                 3,
         actions: [
+          if (showConsensus && !isStore)
+            IconButton(
+              tooltip: 'Ver datos de la tienda',
+              onPressed: () => StoreContactSheet.show(context,
+                  details: details, isPostPurchase: false),
+              style: IconButton.styleFrom(minimumSize: const Size.square(48)),
+              icon: const AppLineIcon(AppIcons.store, size: AppIconSize.action),
+            ),
           if (sellerHeader != null)
             ConstrainedBox(
                 constraints: BoxConstraints(
@@ -938,102 +1004,47 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
                                 ),
                               ),
 
-                            if (_unavailableFailure == null &&
-                                details?.offerStatus == 'BOUGHT' &&
-                                details?.offerId != null)
+                            if (offerCard != null || showConsensus)
                               ConstrainedBox(
                                 constraints: BoxConstraints(
-                                  maxHeight: constraints.maxHeight * .50,
-                                ),
-                                child: SingleChildScrollView(
-                                  primary: false,
-                                  child: _buildSaleConsensus(
-                                    details!,
-                                    isStore: isStore,
-                                    refreshing: detailsAsync.isLoading ||
-                                        detailsAsync.hasError,
-                                  ),
-                                ),
-                              ),
-
-                            // ── Active Offer Header ─────────────────────────────────────────
-                            if (_unavailableFailure == null &&
-                                (detailsAsync.valueOrNull ?? _purchaseSnapshot)
-                                        ?.hasQuote ==
-                                    true)
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                    maxHeight: constraints.maxHeight *
-                                        (details?.offerStatus == 'BOUGHT'
-                                            ? .32
-                                            : .60)),
+                                    maxHeight: constraints.maxHeight * .60),
                                 child: SingleChildScrollView(
                                   key: const Key('active-offer-scroll'),
-                                  child: ActiveOfferHeaderCard(
-                                    details: (detailsAsync.valueOrNull ??
-                                        _purchaseSnapshot)!,
-                                    isStore: isStore,
-                                    sellerControl:
-                                        isStore && request?.offerId != null
-                                            ? StoreSellersScope.maybeOf(context)
-                                                ?.offerSeller(
-                                                    request!.offerId!,
-                                                    request.seller,
-                                                    request.canChangeSeller)
-                                            : null,
-                                    updateNotice: widget.reviewOfferUpdate ||
-                                            (detailsAsync.hasError &&
-                                                !_mustRefreshOffer)
-                                        ? OfferUpdatedNotice(
-                                            actualUpdate:
-                                                widget.reviewOfferUpdate,
-                                            fields: widget.updatedFields,
-                                            loading: detailsAsync.isLoading,
-                                            failed: detailsAsync.hasError,
-                                            onRetry: () => ref.invalidate(
-                                                chatConversationDetailsProvider(
-                                                    widget.conversationId)))
-                                        : null,
-                                    requestPhotoUrls: requestPhotos,
-                                    requestPhotosLoading:
-                                        requestAsync?.isLoading == true &&
-                                            !requestAsync!.hasValue,
-                                    requestPhotosFailed:
-                                        requestAsync?.hasError == true ||
-                                            (requestAsync?.hasValue == true &&
-                                                request == null),
-                                    onRetryRequestPhotos: requestKey == null
-                                        ? null
-                                        : () => ref.invalidate(
-                                            requestDetailProvider(requestKey)),
-                                    isBuying: _isBuying,
-                                    requiresPriceRefresh: _mustRefreshOffer,
-                                    onBuyPressed: (widget.reviewOfferUpdate &&
-                                                detailsAsync.isLoading) ||
-                                            (detailsAsync.hasError &&
-                                                !_mustRefreshOffer)
-                                        ? null
-                                        : () => _buyOffer(
-                                            (detailsAsync.valueOrNull ??
-                                                _purchaseSnapshot)!),
-                                    onReviewPressed: () async {
-                                      final details = detailsAsync.valueOrNull!;
-                                      final res = await context.push<bool>(
-                                        RouteNames.reviewEditorPath(
-                                          targetId: details.storeUserId,
-                                          offerId: details.offerId,
-                                          conversationId: widget.conversationId,
-                                          providerName: details.participantName,
-                                        ),
-                                      );
-                                      if (res == true && mounted) {
-                                        ref.invalidate(
-                                            chatConversationDetailsProvider(
-                                                widget.conversationId));
-                                        ref.invalidate(myConversationsProvider);
-                                      }
-                                    },
-                                  ),
+                                  primary: false,
+                                  child: showConsensus
+                                      ? Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                              12, 0, 12, 6),
+                                          child: Material(
+                                            color: AppColors.surface,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                              side: const BorderSide(
+                                                  color: AppColors.border),
+                                            ),
+                                            clipBehavior: Clip.antiAlias,
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                if (offerCard != null) ...[
+                                                  offerCard,
+                                                  const Divider(
+                                                      height: 1,
+                                                      indent: 12,
+                                                      endIndent: 12,
+                                                      color: AppColors.border),
+                                                ],
+                                                _buildSaleConsensus(details,
+                                                    isStore: isStore,
+                                                    refreshing: detailsAsync
+                                                            .isLoading ||
+                                                        detailsAsync.hasError),
+                                              ],
+                                            ),
+                                          ),
+                                        )
+                                      : offerCard,
                                 ),
                               ),
 

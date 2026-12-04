@@ -119,7 +119,9 @@ void main() {
       expect(find.text('Cancelar'), findsNothing);
       expect(find.text('No lo entregaré'), findsNothing);
       expect(find.text('Marcar como entregado'), findsNothing);
-      if (!isStore) expect(find.text('Ver datos de la tienda'), findsOneWidget);
+      expect(find.byTooltip('Ver detalle de la compra'), findsOneWidget);
+      expect(tester.getSize(find.byType(ActiveOfferHeaderCard)).height,
+          lessThan(90));
     }
   });
 
@@ -288,6 +290,10 @@ void main() {
     );
 
     expect(find.text('Cancelar'), findsNothing);
-    expect(find.text('Ver datos de la tienda'), findsOneWidget);
+    await tester.tap(find.byTooltip('Ver detalle de la compra'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detalle de la oferta'), findsOneWidget);
+    expect(find.text('Total'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

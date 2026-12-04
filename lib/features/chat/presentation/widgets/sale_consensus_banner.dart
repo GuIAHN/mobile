@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
@@ -44,28 +45,35 @@ class SaleConsensusBanner extends StatelessWidget {
 
     Widget button(String key, String label, VoidCallback? action,
         {bool primary = false}) {
+      final style = ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(Size(48, 34)),
+        padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 14, vertical: 5)),
+        tapTargetSize: MaterialTapTargetSize.padded,
+        visualDensity: VisualDensity.standard,
+        shape: const WidgetStatePropertyAll(StadiumBorder()),
+        textStyle: WidgetStatePropertyAll(AppTypography.label),
+        foregroundColor: WidgetStatePropertyAll(
+            busy ? AppColors.textSecondary : AppColors.textPrimary),
+        backgroundColor: WidgetStatePropertyAll(
+            primary ? AppColors.primaryMuted : AppColors.surface),
+        side: WidgetStatePropertyAll(primary
+            ? BorderSide.none
+            : const BorderSide(color: AppColors.grey300)),
+        elevation: const WidgetStatePropertyAll(0),
+      );
       final child = Text(label, textAlign: TextAlign.center);
       return primary
           ? ElevatedButton(
               key: Key(key),
               onPressed: busy ? null : action,
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.textOnPrimary,
-                elevation: 0,
-              ),
-              child: child,
-            )
+              style: style,
+              child: child)
           : OutlinedButton(
               key: Key(key),
               onPressed: busy ? null : action,
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                foregroundColor: AppColors.textPrimary,
-              ),
-              child: child,
-            );
+              style: style,
+              child: child);
     }
 
     final requestCancellation = button(
@@ -109,12 +117,16 @@ class SaleConsensusBanner extends StatelessWidget {
             .add(button('consensus-withdraw', 'Retirar solicitud', onWithdraw));
       }
     } else if (details.storeMarkedDeliveredAt != null) {
-      title = 'Entrega marcada';
+      title = isStore ? 'Entrega marcada' : '¿Recibiste el repuesto?';
       final deadline = _formatDeadline(details.consolidationDeadlineAt);
-      message = isStore
-          ? 'El comprador tiene 48 horas para confirmar u objetar.'
-          : 'La tienda indicó que entregó tu repuesto. Tienes 48 horas para responder.';
-      if (deadline != null) message += ' Plazo hasta el $deadline.';
+      if (isStore) {
+        message = 'El comprador tiene 48 horas para responder.';
+        if (deadline != null) message += ' Plazo hasta el $deadline.';
+      } else {
+        message = deadline == null
+            ? 'Tienes 48 horas para responder.'
+            : 'Responde antes del $deadline.';
+      }
       if (!isStore) {
         actions.addAll([
           button('consensus-confirm-receipt', 'Sí, lo recibí', onConfirmReceipt,
@@ -143,39 +155,46 @@ class SaleConsensusBanner extends StatelessWidget {
       ]);
     }
 
-    return Container(
+    return Padding(
       key: const Key('sale-consensus-banner'),
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.md,
-      ),
-      decoration: const BoxDecoration(
-        color: AppColors.primaryMuted,
-        border: Border(bottom: BorderSide(color: AppColors.border)),
-      ),
+      padding: EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md,
+          actions.isEmpty ? AppSpacing.md : AppSpacing.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Semantics(
-              header: true, child: Text(title, style: AppTypography.title)),
-          if (message != null) Text(message, style: AppTypography.bodySm),
+          Row(children: [
+            AppLineIcon(
+                saleCase?.isEscalated == true ? AppIcons.info : AppIcons.time,
+                size: AppIconSize.inline,
+                color: AppColors.warningInk),
+            const SizedBox(width: 6),
+            Expanded(
+                child: Semantics(
+                    header: true,
+                    liveRegion: true,
+                    child: Text(title, style: AppTypography.title))),
+          ]),
+          if (message != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(message,
+                  style:
+                      AppTypography.bodySm.copyWith(color: AppColors.grey700)),
+            ),
           if (reason != null && reason.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xs),
               child: Text(reason, style: AppTypography.bodySm),
             ),
           if (actions.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: actions),
+            const SizedBox(height: 2),
+            Wrap(spacing: AppSpacing.sm, runSpacing: 0, children: actions),
           ],
           if (submitting)
-            const Padding(
-              padding: EdgeInsets.only(top: AppSpacing.sm),
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
               child: LinearProgressIndicator(
+                  value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
                   semanticsLabel: 'Actualizando compra'),
             ),
         ],
