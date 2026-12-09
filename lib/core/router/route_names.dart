@@ -5,6 +5,18 @@ import '../domain/enums/review_target_profile.dart';
 abstract class RouteNames {
   RouteNames._();
 
+  static const sharedRequest = '/s/:token';
+
+  /// OS links may arrive as absolute HTTPS URIs or as local router paths.
+  static bool isSharedRequest(Uri uri) {
+    if ((uri.hasScheme || uri.hasAuthority) &&
+        (uri.scheme != 'https' || uri.authority != 'guiahn.com')) {
+      return false;
+    }
+    final parts = uri.pathSegments;
+    return parts.length == 2 && parts.first == 's' && parts.last.isNotEmpty;
+  }
+
   // ── Auth ──────────────────────────────────────────────────────────────────
   static const String splash = '/';
   static const String onboarding = '/onboarding';

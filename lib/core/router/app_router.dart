@@ -30,6 +30,7 @@ import '../../features/reviews/presentation/pages/pending_reviews_page.dart';
 import '../../features/reviews/presentation/pages/review_editor_sheet.dart';
 import '../../features/notifications/presentation/pages/notifications_page.dart';
 import 'route_names.dart';
+import '../../features/shared_request/presentation/shared_request_page.dart';
 
 class RouterNotifier extends ChangeNotifier {
   final Ref _ref;
@@ -71,10 +72,17 @@ class AppRouter {
 
   GoRouter get router => GoRouter(
         initialLocation: initialLocation,
-        debugLogDiagnostics: true,
+        // Shared URLs contain a bearer token. Never log navigation locations.
+        debugLogDiagnostics: false,
         refreshListenable: _listenable,
         redirect: _redirect,
         routes: [
+          GoRoute(
+            path: RouteNames.sharedRequest,
+            builder: (context, state) => SharedRequestPage(
+              token: state.pathParameters['token']!,
+            ),
+          ),
           // ── Splash / Auth guard ─────────────────────────────────────────
           GoRoute(
             path: RouteNames.splash,
@@ -365,6 +373,9 @@ class AppRouter {
 
   /// Guard global: redirige según estado de auth y onboarding.
   Future<String?> _redirect(BuildContext context, GoRouterState state) async {
+    if (state.fullPath == RouteNames.sharedRequest) {
+      return RouteNames.isSharedRequest(state.uri) ? null : RouteNames.splash;
+    }
     final hasToken = await _storage.hasToken();
     final seenOnboarding = await _storage.hasSeenOnboarding();
 

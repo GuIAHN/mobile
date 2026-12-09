@@ -56,15 +56,14 @@ explicit in the build command:
 ```bash
 flutter build apk --release \
   --dart-define=ENV=production \
-  --dart-define=API_BASE_URL=https://guia-api-test.onrender.com/api \
-  --dart-define=CARTO_BASEMAP_API_KEY=YOUR_CARTO_BASEMAP_API_KEY
+  --dart-define=API_BASE_URL=https://api.guiahn.com/api
 ```
 
 After building, verify the artifact before sharing it:
 
 ```bash
 unzip -p build/app/outputs/flutter-apk/app-release.apk \
-  lib/arm64-v8a/libapp.so | strings | rg guia-api-test.onrender.com
+  lib/arm64-v8a/libapp.so | strings | rg --fixed-strings https://api.guiahn.com/api
 ```
 
 ## Instalaciones y primeras aperturas con Meta
@@ -103,11 +102,35 @@ detiene la compilación.
 flutter build appbundle --release --dart-define-from-file=.meta-app-events-production.local.json
 ```
 
+Ejecuta `flutter pub get --enforce-lockfile` antes de compilar un AAB para
+regenerar el registro nativo sin cambiar versiones.
+Si Windows no permite los enlaces simbólicos, desactiva solo los destinos de
+escritorio en la sesión de compilación de Android (`$env:FLUTTER_WINDOWS='false'`
+y `$env:FLUTTER_LINUX='false'` en PowerShell). Gradle bloquea releases con el
+plugin de compartir sin registrar. Comprueba también el archivo que vas a distribuir:
+
+```bash
+python tool/verify_android_share_bundle.py build/app/outputs/bundle/release/app-release.aab
+```
+
+La versión de los enlaces de solicitudes usa el número de `pubspec.yaml`.
+El mismo enlace HTTPS `https://guiahn.com/s/<token>` abre la ficha de solo
+lectura en la app compatible o en la web si la app no está instalada.
+Para generar el AAB con el entorno de producción explícito:
+
+```bash
+flutter build appbundle --release --no-pub --dart-define=ENV=production --dart-define=API_BASE_URL=https://api.guiahn.com/api --dart-define-from-file=.meta-app-events-production.local.json
+```
+
+Comprueba el código de versión disponible en Play Console antes de distribuir
+el archivo; para versiones posteriores usa un número mayor.
+
 El resultado de Android es un `.aab`. Para comprobarlo, usa una pista interna
 de Google Play y una cuenta o dispositivo de prueba. No se debe interpretar una
 instalación lateral como atribución publicitaria de Google Play.
 
-**iPhone.** Desde un Mac con Xcode y CocoaPods, copia el ejemplo de
+**iPhone.** Sigue la [guía de compilación del IPA de producción en Mac](docs/qa/ipa-enlaces-produccion.md).
+Desde un Mac con Xcode y CocoaPods, copia el ejemplo de
 `ios/Flutter/MetaAppEventsSecrets.xcconfig.example` a
 `ios/Flutter/MetaAppEventsSecrets.xcconfig` (ignorado por Git) y coloca allí el
 Client Token. Con la firma de la app configurada:
@@ -116,7 +139,7 @@ Client Token. Con la firma de la app configurada:
 flutter pub get
 export GUIAHN_META_PROD_PODS=1
 (cd ios && pod install)
-flutter build ipa --release --dart-define=META_APP_EVENTS_PROD=true
+flutter build ipa --release --dart-define=ENV=production --dart-define=API_BASE_URL=https://api.guiahn.com/api --dart-define=META_APP_EVENTS_PROD=true
 ```
 
 El resultado de iOS es un `.ipa`. Prueba la compilación en un iPhone antes de

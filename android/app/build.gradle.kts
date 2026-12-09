@@ -127,6 +127,24 @@ flutter {
     source = "../.."
 }
 
+// A stale Flutter plugin list can compile the Dart UI while silently omitting
+// the Android receiver for its method channel. Never ship such a release.
+val sharePluginInBuild = rootProject.findProject(":share_plus") != null
+val shareRegistrant = layout.projectDirectory.file("src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java")
+val verifyAndroidShareRegistration by tasks.registering {
+    inputs.property("sharePlusProjectIncluded", sharePluginInBuild)
+    inputs.file(shareRegistrant).optional()
+    doLast {
+        check(sharePluginInBuild && shareRegistrant.asFile.isFile &&
+            shareRegistrant.asFile.readText().contains("new dev.fluttercommunity.plus.share.SharePlusPlugin()")) {
+            "Android share_plus registration is missing. Run flutter pub get --enforce-lockfile before rebuilding."
+        }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn(verifyAndroidShareRegistration)
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     if (includeMetaEventsTestSdk) {
