@@ -8,10 +8,13 @@ import 'package:google_fonts/google_fonts.dart';
 import '../domain/enums/user_role.dart';
 import '../router/route_names.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_icons.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 import '../../shared/widgets/error_view.dart';
 import '../../shared/widgets/loading_indicator.dart';
 import '../../shared/widgets/pressable_scale.dart';
+import '../../shared/widgets/provider_detail_widgets.dart' show ContactActions;
 import '../../shared/widgets/staggered_entrance.dart';
 import '../../shared/layout/bottom_navigation_insets.dart';
 import '../../features/provider_profile/presentation/widgets/provider_location_card.dart';
@@ -69,7 +72,7 @@ class ProfileTab extends ConsumerWidget {
           OutlinedButton(
               onPressed: () => ref.read(authProvider.notifier).logout(),
               child: const Text('Cerrar sesión')),
-        if (user.approved) ...[
+        if (user.approved)
           _AccountActionsSection(
             isConsumer: isConsumer,
             isProvider: user.role.isProvider,
@@ -79,16 +82,16 @@ class ProfileTab extends ConsumerWidget {
             userId: user.id,
             pendingReviewCount: pendingReviewCount,
           ),
-          if (user.role.isStore && user.accountStatus == AccountStatus.active)
-            if (StoreSellersScope.maybeOf(context) case final sellers?)
-              sellers.management(context),
-          if (isPlaceProvider) ProviderLocationCard(user: user),
-          if (isConsumer) const ProfileGarage(),
-          if (isProfessionalProvider) const ProviderSpecialtiesCard(),
-          if (user.role.isStore) ...[
-            const StoreCatalogCard(),
-          ],
-        ],
+      ],
+      const _SupportContact(),
+      if (!isPendingDeletion && user.approved) ...[
+        if (user.role.isStore && user.accountStatus == AccountStatus.active)
+          if (StoreSellersScope.maybeOf(context) case final sellers?)
+            sellers.management(context),
+        if (isPlaceProvider) ProviderLocationCard(user: user),
+        if (isConsumer) const ProfileGarage(),
+        if (isProfessionalProvider) const ProviderSpecialtiesCard(),
+        if (user.role.isStore) const StoreCatalogCard(),
       ],
       AccountDeletionSection(user: user),
     ];
@@ -308,6 +311,39 @@ class _LogoutSheetActions extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _SupportContact extends StatelessWidget {
+  const _SupportContact();
+
+  static const phone = '+58 422-4030267';
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: const BorderSide(color: AppColors.border),
+    );
+    return Material(
+      color: AppColors.surface,
+      shape: shape,
+      child: ListTile(
+        shape: shape,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        leading:
+            const AppLineIcon(AppIcons.message, color: AppColors.celesteInk),
+        title: Text('Soporte por WhatsApp', style: AppTypography.title),
+        subtitle: Text(phone, style: AppTypography.bodySm),
+        trailing: const AppLineIcon(AppIcons.externalLink,
+            size: AppIconSize.inline, color: AppColors.textSecondary),
+        onTap: () => ContactActions.whatsapp(
+          context,
+          phone,
+          message: 'Hola, necesito ayuda con GuIA Automotriz HN.',
+        ),
+      ),
     );
   }
 }

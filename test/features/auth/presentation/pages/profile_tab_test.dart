@@ -1,6 +1,7 @@
 import 'package:guiautomotriz_mobile/features/auth/presentation/widgets/account_profiles_card.dart';
 import 'package:guiautomotriz_mobile/core/domain/entities/account_profiles.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -28,6 +29,10 @@ import 'package:guiautomotriz_mobile/features/reviews/presentation/providers/rev
 import 'package:guiautomotriz_mobile/core/domain/entities/user_car.dart';
 import 'package:guiautomotriz_mobile/shared/vehicles/presentation/providers/vehicle_providers.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:guiautomotriz_mobile/core/theme/app_theme.dart';
+
+import '../../../home/presentation/widgets/sprint1_accessibility_test.dart'
+    show capture, loadQaFonts;
 
 class _MockAuthRepository extends Mock implements AuthRepository {}
 
@@ -107,6 +112,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('restore-account')), findsOneWidget);
+    expect(find.text('Soporte por WhatsApp'), findsOneWidget);
     expect(find.text('MI CUENTA'), findsNothing);
     expect(find.text('MI GARAJE'), findsNothing);
   });
@@ -824,7 +830,89 @@ void main() {
         findsOneWidget,
         reason: 'El rol ${role.name} debe ver sus reseñas',
       );
+      expect(find.text('Soporte por WhatsApp'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     }
+  });
+
+  group('WhatsApp support from the profile', () {
+    setUpAll(loadQaFonts);
+
+    testWidgets(
+        'opens the support chat externally and copies the number on launch failure',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final calls = <MethodCall>[];
+      final copied = <String>[];
+      messenger.setMockMethodCallHandler(launcher, (call) async {
+        calls.add(call);
+        if (calls.length == 3) {
+          throw PlatformException(code: 'ACTIVITY_NOT_FOUND');
+        }
+        return calls.length == 1;
+      });
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add(call.arguments['text'] as String);
+        }
+        return null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(launcher, null);
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+      const user = User(
+          id: 'consumer',
+          name: 'Andrea García',
+          email: 'andrea@example.com',
+          role: UserRole.consumer);
+      final key = GlobalKey();
+      await tester.pumpWidget(RepaintBoundary(
+          key: key,
+          child: ProviderScope(
+            overrides: [
+              accountProfilesSummaryProvider
+                  .overrideWith((ref) async => const AccountProfiles()),
+              authProvider.overrideWith((ref) => _TestAuthNotifier(user)),
+              userCarsProvider.overrideWith((ref) async => const []),
+              pendingReviewsProvider.overrideWith((ref) async => const []),
+            ],
+            child: MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: AppTheme.light(),
+                home: const Scaffold(body: ProfileTab())),
+          )));
+      await tester.pumpAndSettle();
+      final tile = find.widgetWithText(ListTile, 'Soporte por WhatsApp');
+      await Scrollable.ensureVisible(tester.element(tile),
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(tile).height, greaterThanOrEqualTo(48));
+      expect(find.text('+58 422-4030267'), findsOneWidget);
+      await capture(tester, key, 'soporte-whatsapp');
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(calls.single.method, 'launch');
+      final args = calls.single.arguments as Map;
+      final uri = Uri.parse(args['url'] as String);
+      expect(uri.origin, 'https://wa.me');
+      expect(uri.path, '/584224030267');
+      expect(uri.queryParameters['text'],
+          'Hola, necesito ayuda con GuIA Automotriz HN.');
+      expect(args['useWebView'], false);
+      expect(args['useSafariVC'], false);
+      expect(copied, isEmpty);
+
+      for (var attempt = 1; attempt <= 2; attempt++) {
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(copied, List.filled(attempt, '+58 422-4030267'));
+        expect(tester.takeException(), isNull);
+      }
+    });
   });
 }

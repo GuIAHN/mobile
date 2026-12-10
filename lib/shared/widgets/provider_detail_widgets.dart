@@ -676,12 +676,16 @@ abstract class ContactActions {
     String? message,
   }) async {
     final whatsappUrl = whatsappUri(phone, message: message);
-
-    if (!await launchUrl(whatsappUrl, mode: LaunchMode.externalApplication)) {
-      if (!context.mounted) return;
-      await _copyFallback(
-          context, phone, 'Número de WhatsApp copiado al portapapeles');
+    try {
+      if (await launchUrl(whatsappUrl, mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } on PlatformException {
+      // Some devices report a launch failure as an exception instead of false.
     }
+    if (!context.mounted) return;
+    await _copyFallback(
+        context, phone, 'Número de WhatsApp copiado al portapapeles');
   }
 
   static Future<void> openGoogleMaps(
