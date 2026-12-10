@@ -29,6 +29,7 @@ import 'package:guiautomotriz_mobile/features/reviews/presentation/providers/rev
 import 'package:guiautomotriz_mobile/core/domain/entities/user_car.dart';
 import 'package:guiautomotriz_mobile/shared/vehicles/presentation/providers/vehicle_providers.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:guiautomotriz_mobile/core/theme/app_icons.dart';
 import 'package:guiautomotriz_mobile/core/theme/app_theme.dart';
 
 import '../../../home/presentation/widgets/sprint1_accessibility_test.dart'
@@ -892,7 +893,9 @@ void main() {
           alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
       await tester.pumpAndSettle();
       expect(tester.getSize(tile).height, greaterThanOrEqualTo(48));
-      expect(find.text('+58 422-4030267'), findsOneWidget);
+      expect(find.descendant(of: tile, matching: find.byIcon(AppIcons.support)),
+          findsOneWidget);
+      expect(find.text('+58 422-4030267'), findsNothing);
       await capture(tester, key, 'soporte-whatsapp');
       await tester.tap(tile);
       await tester.pumpAndSettle();

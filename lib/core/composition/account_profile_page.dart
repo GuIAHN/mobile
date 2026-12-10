@@ -333,9 +333,8 @@ class _SupportContact extends StatelessWidget {
         shape: shape,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         leading:
-            const AppLineIcon(AppIcons.message, color: AppColors.celesteInk),
+            const AppLineIcon(AppIcons.support, color: AppColors.celesteInk),
         title: Text('Soporte por WhatsApp', style: AppTypography.title),
-        subtitle: Text(phone, style: AppTypography.bodySm),
         trailing: const AppLineIcon(AppIcons.externalLink,
             size: AppIconSize.inline, color: AppColors.textSecondary),
         onTap: () => ContactActions.whatsapp(

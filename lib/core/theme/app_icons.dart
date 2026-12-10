@@ -95,6 +95,7 @@ abstract class AppIcons {
   static const IconData favorite = LucideIcons.heart;
 
   static const IconData call = LucideIcons.phoneCall;
+  static const IconData support = LucideIcons.headset;
   static const IconData message = LucideIcons.messageCircle;
   static const IconData socialContact = LucideIcons.atSign;
   static const IconData otherContact = LucideIcons.circleEllipsis;
