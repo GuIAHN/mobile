@@ -17,26 +17,28 @@ La cabecera de **Solicitudes** tendrá una fila compacta **Compartidas**, con el
 Bocetos con datos de ejemplo. A la izquierda está el historial. A la derecha, la ficha al tocar la primera fila.
 
 ```text
-‹          Compartidas                 ‹      Solicitud compartida
+‹          Compartidas                 ‹      Solicitud compartida     ↻
 
-  Pastillas de freno           ›          Pastillas de freno
-  Toyota Corolla 2018                     Toyota Corolla 2018 · 1.8
-  Abierta                                 Abierta · 2 unidades
-
-  Filtro de aceite             ›          Cotizaciones (1)
+  Pastillas de freno           ›          Abierta             Solo lectura
+  Toyota Corolla 2018                     Pastillas de freno
+  Abierta                                 Toyota Corolla 2018
+                                          Categoría          Cantidad
+  Filtro de aceite             ›          Frenos             2 unidades
   Chevrolet Aveo 2012
-  Cerrada                                 Tienda RP-123456
-                                          2 unidades × USD 19
-                                          Repuestos         USD 38
-                                          Envío              USD 3
-                                          Total             USD 41
+  Cerrada                                 Cotizaciones  1
+
+                                          Tienda RP-123456
+                                          Repuestos                $38.00
+                                          2 unidades · $19.00 c/u
+                                          Envío                     $3.00
+                                          Total                $41.00 USD
 ```
 
 El repuesto y el vehículo permiten reconocer cada solicitud de un vistazo. La tarjeta completa abre la ficha. El detalle reutiliza la galería, los alias de tienda, el desglose de precios y la paginación de `testing`. En una cotización vencida o modificada se conserva el aviso que explica su vigencia. Al volver desde una ficha abierta en el historial, el cliente regresa a la misma posición de la lista.
 
 ## Apariencia y estados
 
-Usar Hanken Grotesk, fondo gris claro de GuIA y tarjetas blancas con radio de 20 dp. El historial lleva 24 dp de margen lateral, tarjetas con 16 dp de espacio interior y 12 dp entre filas. El nombre del repuesto tiene mayor peso que el vehículo y el estado. Los iconos Lucide acompañan la navegación y el estado siempre se expresa con palabras. [Sistema de diseño móvil](../../DESIGN_SYSTEM.md)
+Usar Hanken Grotesk, fondo gris claro de GuIA y tarjetas blancas con radio de 20 dp. El historial lleva 24 dp de margen lateral, tarjetas con 16 dp de espacio interior y 12 dp entre filas. La ficha distingue el resumen de las cotizaciones con una cabecera carbón. El nombre del repuesto encabeza el resumen, seguido por el vehículo y los datos de la pieza. El estado y el acceso de solo lectura quedan visibles. Cada tarjeta de tienda alinea los importes a la derecha y destaca el total en USD debajo del desglose. Con texto ampliado, los datos se distribuyen en más filas. La acción de actualizar está en la barra superior. Los iconos Lucide acompañan la navegación y el estado siempre se expresa con palabras. [Sistema de diseño móvil](../../DESIGN_SYSTEM.md)
 
 | Momento | Qué ve el cliente |
 | --- | --- |
