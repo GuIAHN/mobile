@@ -4,10 +4,12 @@ import 'package:flutter/foundation.dart';
 /// Interceptor de logging para peticiones y respuestas HTTP.
 /// Solo activo en entornos no productivos (ver [AppConfig.enableLogging]).
 class LoggingInterceptor extends Interceptor {
+  static const sensitiveRequest = 'sensitiveRequest';
   static const sensitiveResponse = 'sensitiveResponse';
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    if (options.extra[sensitiveRequest] == true) return handler.next(options);
     debugPrint('┌─────── 🌐 REQUEST ───────────────────────────────');
     debugPrint('│ ${options.method.toUpperCase()} ${options.uri}');
     debugPrint('│ Headers: ${options.headers}');

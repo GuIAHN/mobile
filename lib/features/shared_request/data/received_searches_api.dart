@@ -1,55 +1,30 @@
 import 'package:dio/dio.dart';
+import '../../../core/network/interceptors/logging_interceptor.dart';
 import '../domain/shared_request.dart';
 
-/// Deliberately separate from the signed-in client: no auth, cookie jar,
-/// refresh interceptors, logging, cache or redirects carrying the link.
-class PublicRequestReader implements SharedRequestReader {
-  PublicRequestReader(String apiBase)
-      : _base = Uri.parse(apiBase),
-        _client = Dio(BaseOptions(
-          connectTimeout: const Duration(seconds: 15),
-          receiveTimeout: const Duration(seconds: 20),
-          followRedirects: false,
-          validateStatus: (_) => true,
-          headers: {'Accept': 'application/json'},
-        ));
+class ReceivedSearchesApi implements ReceivedSearches {
+  ReceivedSearchesApi(this._client)
+      : _base = Uri.parse(_client.options.baseUrl);
   final Uri _base;
   final Dio _client;
-  static final _tokenFormat = RegExp(r'^[A-Za-z0-9_-]{43}$');
-  void close() => _client.close(force: true);
+  static const _path = 'me/shared-searches';
+  static final _options = Options(followRedirects: false, extra: {
+    LoggingInterceptor.sensitiveRequest: true,
+    LoggingInterceptor.sensitiveResponse: true,
+  });
 
-  @override
-  Future<SharedRequest> read(String token, {required int page}) async {
-    if (token.length != 43 ||
-        !_tokenFormat.hasMatch(token) ||
-        page < 1 ||
-        page > 100000) {
-      throw SharedRequestProblem.unavailable;
-    }
-    final uri = _base.replace(pathSegments: [
-      ..._base.pathSegments.where((s) => s.isNotEmpty),
-      'public',
-      'searches',
-      token,
-    ], queryParameters: {
-      'page': page.toString()
-    });
+  Future<T> _request<T>(
+      Future<Response<dynamic>> call, T Function(dynamic) decode) async {
     try {
-      final response = await _client.getUri<Object?>(uri);
-      switch (response.statusCode) {
-        case 404:
-        case 410:
-          throw SharedRequestProblem.unavailable;
-        case 429:
-          throw SharedRequestProblem.busy;
-        case 200:
-          return _decode(response.data, page);
-        default:
-          throw SharedRequestProblem.invalidResponse;
-      }
-    } on DioException {
-      // Never propagate requestOptions (it includes the capability token).
-      throw SharedRequestProblem.connection;
+      final response = await call;
+      return decode(response.data);
+    } on DioException catch (e) {
+      throw switch (e.response?.statusCode) {
+        400 || 404 || 410 => SharedRequestProblem.unavailable,
+        429 => SharedRequestProblem.busy,
+        null => SharedRequestProblem.connection,
+        _ => SharedRequestProblem.invalidResponse,
+      };
     } on TypeError {
       throw SharedRequestProblem.invalidResponse;
     } on FormatException {
@@ -57,8 +32,49 @@ class PublicRequestReader implements SharedRequestReader {
     }
   }
 
+  @override
+  Future<OpenedSearch> openLink(String token) {
+    if (token.length != 43 || !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(token)) {
+      return Future.error(SharedRequestProblem.unavailable);
+    }
+    return _open('$_path/open', {'token': token});
+  }
+
+  @override
+  Future<OpenedSearch> reopen(String requestId) =>
+      _open('$_path/$requestId/open', null);
+
+  Future<OpenedSearch> _open(String path, Map<String, String>? data) =>
+      _request(
+          _client.put(path, data: data, options: _options),
+          (json) => (
+                requestId: json['requestId'] as String,
+                firstOpen: json['firstOpen'] as bool
+              ));
+
+  @override
+  Future<ReceivedPage> list(int page) => _request(
+      _client.get(_path, queryParameters: {'page': page}, options: _options),
+      (json) => (
+            items: (json['items'] as List)
+                .map((row) => (
+                      id: row['requestId'] as String,
+                      title: row['title'] as String,
+                      vehicle: row['vehicle'] as String,
+                      status: row['status'] as String
+                    ))
+                .toList(),
+            hasNext: json['hasNext'] as bool,
+          ));
+
+  @override
+  Future<SharedRequest> read(String requestId, {required int page}) => _request(
+      _client.get('$_path/$requestId',
+          queryParameters: {'page': page}, options: _options),
+      (raw) => _decode(raw, page));
+
   SharedRequest _decode(Object? raw, int page) {
-    final data = _map(_map(raw)['data']), request = _map(data['request']);
+    final data = _map(raw), request = _map(data['request']);
     final vehicle = _map(request['vehicle']), quotes = _map(data['quotes']);
     final photos = request['photoUrls'] as List,
         items = quotes['items'] as List;

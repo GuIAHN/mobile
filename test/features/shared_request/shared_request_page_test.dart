@@ -1,3 +1,4 @@
+import 'package:guiautomotriz_mobile/core/di/received_searches_dependencies.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,7 +8,7 @@ import 'package:guiautomotriz_mobile/features/shared_request/domain/shared_reque
 import '../home/presentation/widgets/sprint1_accessibility_test.dart'
     show loadQaFonts;
 
-class _Reader implements SharedRequestReader {
+class _Reader extends Fake implements ReceivedSearches {
   _Reader(this.callback);
   final Future<SharedRequest> Function(String, int) callback;
   @override
@@ -34,9 +35,9 @@ SharedRequest _data(int page) => SharedRequest(
           changed: false)
     ]);
 
-Widget _app(SharedRequestReader reader, String token) => ProviderScope(
-    overrides: [publicRequestReaderProvider.overrideWithValue(reader)],
-    child: MaterialApp(home: SharedRequestPage(token: token)));
+Widget _app(ReceivedSearches reader, String token) => ProviderScope(
+    overrides: [receivedSearchesProvider.overrideWithValue(reader)],
+    child: MaterialApp(home: SharedRequestPage(requestId: token)));
 
 void main() {
   setUpAll(loadQaFonts);
@@ -73,7 +74,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Solicitud compartida'), findsOneWidget);
   });
-  testWidgets('opens without credentials, browses real pages and shows pickup',
+  testWidgets('opens a saved request, browses real pages and shows pickup',
       (tester) async {
     final pages = <int>[];
     final reader = _Reader((token, page) async {

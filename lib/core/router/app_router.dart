@@ -31,6 +31,7 @@ import '../../features/reviews/presentation/pages/review_editor_sheet.dart';
 import '../../features/notifications/presentation/pages/notifications_page.dart';
 import 'route_names.dart';
 import '../../features/shared_request/presentation/shared_request_page.dart';
+import '../../features/shared_request/presentation/shared_request_history_page.dart';
 
 class RouterNotifier extends ChangeNotifier {
   final Ref _ref;
@@ -55,9 +56,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final listenable = ref.watch(routerNotifierProvider);
   final revision =
       ref.watch(authProvider.select((state) => state.profileRevision));
-  final router = AppRouter(storage, listenable,
-          initialLocation: revision > 0 ? RouteNames.home : RouteNames.splash)
-      .router;
+  final config = AppRouter(storage, listenable,
+      authStatus: () => ref.read(authProvider).status,
+      initialLocation: revision > 0 ? RouteNames.home : RouteNames.splash);
+  final router = config.router;
+  ref.listen(authProvider.select((s) => s.user?.id), (oldId, newId) {
+    if (oldId != null && oldId != newId) {
+      final path = router.routerDelegate.currentConfiguration.uri;
+      // Completing consumer registration signs out the temporary session
+      // before the existing login screen. Preserve its pending invitation.
+      if (!(newId == null && path.path == RouteNames.registerVehicles)) {
+        config._pendingShare = null;
+      }
+      if (RouteNames.isSharedRequest(path) ||
+          path.path.startsWith(RouteNames.receivedSearches)) {
+        router.go(newId == null ? RouteNames.login : RouteNames.home);
+      }
+    }
+  });
   ref.onDispose(router.dispose);
   return router;
 });
@@ -66,9 +82,11 @@ class AppRouter {
   final SecureStorage _storage;
   final Listenable _listenable;
 
+  String? _pendingShare;
+  final AuthStatus Function()? authStatus;
   final String initialLocation;
   AppRouter(this._storage, this._listenable,
-      {this.initialLocation = RouteNames.splash});
+      {this.initialLocation = RouteNames.splash, this.authStatus});
 
   GoRouter get router => GoRouter(
         initialLocation: initialLocation,
@@ -79,9 +97,26 @@ class AppRouter {
         routes: [
           GoRoute(
             path: RouteNames.sharedRequest,
-            builder: (context, state) => SharedRequestPage(
-              token: state.pathParameters['token']!,
+            builder: (context, state) => ReceivedRequestOpeningPage.link(
+              state.pathParameters['token']!,
+              key: ValueKey(state.pathParameters['token']),
             ),
+          ),
+          GoRoute(
+            path: RouteNames.receivedSearches,
+            builder: (_, __) => const SharedRequestHistoryPage(),
+            routes: [
+              GoRoute(
+                  path: ':id',
+                  builder: (context, state) {
+                    final id = state.pathParameters['id']!;
+                    if (state.extra == id) {
+                      return SharedRequestPage(requestId: id);
+                    }
+                    return ReceivedRequestOpeningPage.saved(id,
+                        key: ValueKey(id));
+                  })
+            ],
           ),
           // ── Splash / Auth guard ─────────────────────────────────────────
           GoRoute(
@@ -100,7 +135,20 @@ class AppRouter {
           GoRoute(
             path: RouteNames.login,
             name: 'login',
-            builder: (context, state) => const LoginPage(),
+            builder: (context, state) {
+              if (_pendingShare == null) return const LoginPage();
+              void cancelShare() {
+                _pendingShare = null;
+                context.go(RouteNames.login);
+              }
+
+              return PopScope(
+                  canPop: false,
+                  onPopInvokedWithResult: (didPop, _) {
+                    if (!didPop) cancelShare();
+                  },
+                  child: LoginPage(onCancelShare: cancelShare));
+            },
           ),
           GoRoute(
             path: RouteNames.register,
@@ -373,10 +421,36 @@ class AppRouter {
 
   /// Guard global: redirige según estado de auth y onboarding.
   Future<String?> _redirect(BuildContext context, GoRouterState state) async {
-    if (state.fullPath == RouteNames.sharedRequest) {
-      return RouteNames.isSharedRequest(state.uri) ? null : RouteNames.splash;
+    final isLink = state.fullPath == RouteNames.sharedRequest;
+    if (isLink && !RouteNames.isSharedRequest(state.uri)) {
+      return RouteNames.splash;
     }
     final hasToken = await _storage.hasToken();
+    final status = authStatus?.call();
+    final signedIn =
+        hasToken && (status == null || status == AuthStatus.authenticated);
+    if (isLink) {
+      if (signedIn) {
+        _pendingShare = null;
+        return null;
+      }
+      _pendingShare = state.uri.path;
+      return hasToken ? RouteNames.splash : '${RouteNames.login}?share=1';
+    }
+    if (_pendingShare != null) {
+      final path = state.matchedLocation;
+      // The registration screens finish their own setup before returning to login.
+      if ([RouteNames.login, RouteNames.home, RouteNames.splash]
+          .contains(path)) {
+        if (signedIn) return _pendingShare;
+        if (hasToken && path == RouteNames.splash) return null;
+        if (path != RouteNames.login ||
+            state.uri.queryParameters['share'] != '1') {
+          return '${RouteNames.login}?share=1';
+        }
+        return null;
+      }
+    }
     final seenOnboarding = await _storage.hasSeenOnboarding();
 
     final isAuthRoute = state.matchedLocation == RouteNames.login ||

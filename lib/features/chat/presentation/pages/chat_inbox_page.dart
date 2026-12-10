@@ -456,6 +456,15 @@ class _RequestsInboxPageState extends ConsumerState<RequestsInboxPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (!widget.mode.showsSalesHistory)
+            Material(
+                color: Colors.transparent,
+                child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const AppLineIcon(AppIcons.link),
+                    title: Text('Compartidas', style: AppTypography.title),
+                    trailing: const AppLineIcon(AppIcons.next),
+                    onTap: () => context.push(RouteNames.receivedSearches))),
           // Barra de búsqueda
           _buildSearchBar(isLoading, isProvider),
 

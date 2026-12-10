@@ -1,6 +1,6 @@
+import 'shared_request_failure.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/config/env.dart';
 import '../../../core/domain/enums/part_type.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
@@ -8,19 +8,12 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/photos/request_photo_gallery.dart';
-import '../data/public_request_reader.dart';
+import '../../../core/di/received_searches_dependencies.dart';
 import '../domain/shared_request.dart';
 
-final publicRequestReaderProvider =
-    Provider.autoDispose<SharedRequestReader>((ref) {
-  final reader = PublicRequestReader(Env.baseUrl);
-  ref.onDispose(reader.close);
-  return reader;
-});
-
 class SharedRequestPage extends ConsumerStatefulWidget {
-  const SharedRequestPage({required this.token, super.key});
-  final String token;
+  const SharedRequestPage({required this.requestId, super.key});
+  final String requestId;
   @override
   ConsumerState<SharedRequestPage> createState() => _SharedRequestPageState();
 }
@@ -32,7 +25,7 @@ class _SharedRequestPageState extends ConsumerState<SharedRequestPage>
 
   void _load() {
     _result =
-        ref.read(publicRequestReaderProvider).read(widget.token, page: _page);
+        ref.read(receivedSearchesProvider).read(widget.requestId, page: _page);
     // A locally invalid token (or an immediate network failure) can complete
     // before Flutter's next frame subscribes. FutureBuilder still receives
     // the original error and renders its specific message.
@@ -53,7 +46,7 @@ class _SharedRequestPageState extends ConsumerState<SharedRequestPage>
   @override
   void didUpdateWidget(covariant SharedRequestPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.token != widget.token) {
+    if (oldWidget.requestId != widget.requestId) {
       _page = 1;
       _load();
     }
@@ -72,11 +65,12 @@ class _SharedRequestPageState extends ConsumerState<SharedRequestPage>
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(publicRequestReaderProvider);
+    ref.watch(receivedSearchesProvider);
     return Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(
-            backgroundColor: AppColors.surface,
+            backgroundColor: AppColors.background,
+            centerTitle: true,
             title: Text('Solicitud compartida', style: AppTypography.h2)),
         body: SafeArea(
             child: FutureBuilder<SharedRequest>(
@@ -88,33 +82,8 @@ class _SharedRequestPageState extends ConsumerState<SharedRequestPage>
                             semanticsLabel: 'Cargando solicitud'));
                   }
                   if (!snapshot.hasData) {
-                    final problem = snapshot.error;
-                    final message = switch (problem) {
-                      SharedRequestProblem.unavailable =>
-                        'Este enlace ya no está disponible. Puede haber sido desactivado. Pide a quien lo compartió un enlace vigente.',
-                      SharedRequestProblem.busy =>
-                        'Hay demasiadas consultas. Espera un momento e inténtalo de nuevo.',
-                      SharedRequestProblem.connection =>
-                        'No se pudo conectar con GuIA. Comprueba tu conexión e inténtalo de nuevo.',
-                      _ => 'No se pudo cargar la solicitud en este momento.',
-                    };
-                    return Center(
-                        child: SingleChildScrollView(
-                            padding: const EdgeInsets.all(AppSpacing.xl2),
-                            child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const AppLineIcon(AppIcons.link),
-                                  const SizedBox(height: AppSpacing.md),
-                                  Text(message,
-                                      style: AppTypography.body,
-                                      textAlign: TextAlign.center),
-                                  if (problem !=
-                                      SharedRequestProblem.unavailable)
-                                    TextButton(
-                                        onPressed: () => _go(_page),
-                                        child: const Text('Reintentar')),
-                                ])));
+                    return SharedRequestFailure(
+                        problem: snapshot.error, retry: () => _go(_page));
                   }
                   final data = snapshot.requireData;
                   return Center(
@@ -138,7 +107,7 @@ class _SharedRequestPageState extends ConsumerState<SharedRequestPage>
                                           partTypeLabelFromApi(data.partType!)
                                       ].join(' · '),
                                       style: AppTypography.body),
-                                  Text(_status(data.status),
+                                  Text(sharedStatusLabel(data.status),
                                       style: AppTypography.label),
                                   if (data.expiresAt != null)
                                     Text(
@@ -187,19 +156,12 @@ class _SharedRequestPageState extends ConsumerState<SharedRequestPage>
                                 TextButton.icon(
                                     onPressed: () => _go(_page),
                                     icon: const AppLineIcon(AppIcons.retry),
-                                    label: const Text('Actualizar solicitud')),
+                                    label: Text('Actualizar solicitud',
+                                        style: AppTypography.title)),
                               ])));
                 })));
   }
 }
-
-String _status(String value) => switch (value) {
-      'OPEN' => 'Abierta',
-      'CLOSED' => 'Cerrada',
-      'EXPIRED' => 'Vencida',
-      'CANCELED' || 'CANCELLED' => 'Cancelada',
-      _ => 'Estado no disponible',
-    };
 
 class _Section extends StatelessWidget {
   const _Section({required this.children});

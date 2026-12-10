@@ -50,6 +50,26 @@ enum SharedRequestProblem implements Exception {
   invalidResponse
 }
 
-abstract interface class SharedRequestReader {
-  Future<SharedRequest> read(String token, {required int page});
+typedef ReceivedSummary = ({
+  String id,
+  String title,
+  String vehicle,
+  String status
+});
+typedef ReceivedPage = ({List<ReceivedSummary> items, bool hasNext});
+typedef OpenedSearch = ({String requestId, bool firstOpen});
+
+abstract interface class ReceivedSearches {
+  Future<SharedRequest> read(String requestId, {required int page});
+  Future<OpenedSearch> openLink(String token);
+  Future<OpenedSearch> reopen(String requestId);
+  Future<ReceivedPage> list(int page);
 }
+
+String sharedStatusLabel(String value) => switch (value) {
+      'OPEN' => 'Abierta',
+      'CLOSED' => 'Cerrada',
+      'EXPIRED' => 'Vencida',
+      'CANCELED' || 'CANCELLED' => 'Cancelada',
+      _ => 'Estado no disponible',
+    };

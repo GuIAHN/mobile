@@ -12,7 +12,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/router/app_router.dart';
-import 'core/router/route_names.dart';
 import 'core/theme/app_theme.dart';
 import 'shared/widgets/app_notification_host.dart';
 import 'shared/widgets/maintenance_page.dart';
@@ -218,44 +217,35 @@ class _GuiAutomotrizAppState extends ConsumerState<GuiAutomotrizApp>
           backButtonDispatcher: router.backButtonDispatcher,
           child: AppNotificationHost(
             onNotificationTap: _openInAppNotification,
-            child: ListenableBuilder(
-              listenable: router.routerDelegate,
-              child: ProfileDataScope(
-                key: ValueKey(scopeKey),
-                generation: accountGeneration + authState.profileRevision,
-                transportEpoch: ref.read(profileTransportGateProvider).epoch,
-                child: AppDataRefreshIntegration(
-                  child: StoreSellersIntegration(
-                    child: ProfileSetupIntegration(
-                      child: child ?? const SizedBox.shrink(),
-                    ),
-                  ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ProfileDataScope(
+                  key: ValueKey(scopeKey),
+                  generation: accountGeneration + authState.profileRevision,
+                  transportEpoch: ref.read(profileTransportGateProvider).epoch,
+                  child: AppDataRefreshIntegration(
+                      child: StoreSellersIntegration(
+                          child: ProfileSetupIntegration(
+                              child: Offstage(
+                    offstage: blocked ||
+                        authState.profileTransition != ProfileTransition.idle,
+                    child: child ?? const SizedBox.shrink(),
+                  )))),
                 ),
-              ),
-              builder: (context, content) {
-                final publicShare = RouteNames.isSharedRequest(
-                    router.routerDelegate.currentConfiguration.uri);
-                final switching = !publicShare &&
+                if (authState.isAuthenticated &&
                     (blocked ||
-                        authState.profileTransition != ProfileTransition.idle);
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Offstage(offstage: switching, child: content),
-                    if (switching && authState.isAuthenticated)
-                      const ProfileTransitionView(),
-                    if (!publicShare &&
-                        authState.status == AuthStatus.error &&
-                        authState.user == null)
-                      MaintenancePage(
-                        onRetry: () =>
-                            ref.read(authProvider.notifier).checkAuthStatus(),
-                        message: authState.errorMessage ??
-                            'El sistema está en mantenimiento.',
-                      ),
-                  ],
-                );
-              },
+                        authState.profileTransition != ProfileTransition.idle))
+                  const ProfileTransitionView(),
+                if (authState.status == AuthStatus.error &&
+                    authState.user == null)
+                  MaintenancePage(
+                    onRetry: () =>
+                        ref.read(authProvider.notifier).checkAuthStatus(),
+                    message: authState.errorMessage ??
+                        'El sistema está en mantenimiento.',
+                  ),
+              ],
             ),
           ),
         );

@@ -47,7 +47,8 @@ TextStyle _font(
     );
 
 class LoginPage extends ConsumerStatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.onCancelShare});
+  final VoidCallback? onCancelShare;
 
   @override
   ConsumerState<LoginPage> createState() => _LoginPageState();
@@ -240,7 +241,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   @override
   Widget build(BuildContext context) {
     ref.listen<AuthState>(authProvider, (_, next) {
-      if (next.isAuthenticated) context.go(RouteNames.home);
+      if (next.isAuthenticated && widget.onCancelShare == null) {
+        context.go(RouteNames.home);
+      }
     });
 
     final state = ref.watch(authProvider);
@@ -266,6 +269,17 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const _EntranceFade(child: _BrandHeader()),
+                      if (widget.onCancelShare != null) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                            'Inicia sesión para ver esta solicitud y guardarla en tu cuenta.',
+                            style: _font(15, FontWeight.w500, _ink),
+                            textAlign: TextAlign.center),
+                        TextButton(
+                            onPressed: widget.onCancelShare,
+                            child: Text('Cancelar',
+                                style: _font(15, FontWeight.w700, _ink))),
+                      ],
                       const SizedBox(height: AppSpacing.xl4),
                       _EntranceFade(
                         delayMs: 70,

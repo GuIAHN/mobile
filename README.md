@@ -115,7 +115,9 @@ python tool/verify_android_share_bundle.py build/app/outputs/bundle/release/app-
 
 La versión de los enlaces de solicitudes usa el número de `pubspec.yaml`.
 El mismo enlace HTTPS `https://guiahn.com/s/<token>` abre la ficha de solo
-lectura en la app compatible o en la web si la app no está instalada.
+lectura en la app compatible. Tras iniciar sesión, la apertura guarda la solicitud
+en **Solicitudes → Compartidas** de la cuenta. Al desactivar el enlace se retira
+el acceso desde el historial.
 Para generar el AAB con el entorno de producción explícito:
 
 ```bash

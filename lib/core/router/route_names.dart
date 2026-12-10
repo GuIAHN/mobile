@@ -5,6 +5,8 @@ import '../domain/enums/review_target_profile.dart';
 abstract class RouteNames {
   RouteNames._();
 
+  static const receivedSearches = '/shared-requests';
+  static String receivedDetail(String id) => '$receivedSearches/$id';
   static const sharedRequest = '/s/:token';
 
   /// OS links may arrive as absolute HTTPS URIs or as local router paths.

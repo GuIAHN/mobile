@@ -1,29 +1,37 @@
 import 'dart:convert';
+import 'package:dio/dio.dart';
+import 'package:guiautomotriz_mobile/core/network/interceptors/response_unwrap_interceptor.dart';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:guiautomotriz_mobile/features/shared_request/data/public_request_reader.dart';
+import 'package:guiautomotriz_mobile/features/shared_request/data/received_searches_api.dart';
 import 'package:guiautomotriz_mobile/features/shared_request/domain/shared_request.dart';
 
 void main() {
   final token = 'A' * 43;
   late HttpServer server;
-  late PublicRequestReader reader;
+  late ReceivedSearchesApi reader;
+  late Dio dio;
   setUp(() async {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    reader = PublicRequestReader('http://127.0.0.1:${server.port}/api/');
+    dio = Dio(BaseOptions(
+        baseUrl: 'http://127.0.0.1:${server.port}/api/',
+        headers: {'Authorization': 'Bearer fixture'}));
+    dio.interceptors.add(ResponseUnwrapInterceptor());
+    reader = ReceivedSearchesApi(dio);
   });
   tearDown(() async {
-    reader.close();
+    dio.close(force: true);
     await server.close(force: true);
   });
 
   test(
-      'reads the public projection with no app session and preserves public quote amounts',
+      'reads the saved projection with the active session and preserves public quote amounts',
       () async {
     server.listen((req) async {
-      expect(req.uri.path, '/api/public/searches/$token');
+      expect(req.uri.path, '/api/me/shared-searches/$token');
       expect(req.uri.queryParameters, {'page': '2'});
-      for (final h in ['authorization', 'cookie', 'referer', 'x-api-key']) {
+      expect(req.headers.value('authorization'), 'Bearer fixture');
+      for (final h in ['cookie', 'referer', 'x-api-key']) {
         expect(req.headers.value(h), isNull);
       }
       req.response.headers.contentType = ContentType.json;
@@ -74,20 +82,16 @@ void main() {
     expect(result.quotes.single.changed, isTrue);
   });
 
-  test('invalid token and page never send a request', () async {
+  test('invalid tokens are rejected before sending a request', () async {
     var calls = 0;
     server.listen((r) {
       calls++;
       r.response.close();
     });
     for (final input in ['', '$token\n', '../$token', 'A' * 42]) {
-      await expectLater(reader.read(input, page: 1),
-          throwsA(SharedRequestProblem.unavailable));
+      await expectLater(
+          reader.openLink(input), throwsA(SharedRequestProblem.unavailable));
     }
-    await expectLater(
-        reader.read(token, page: 0), throwsA(SharedRequestProblem.unavailable));
-    await expectLater(reader.read(token, page: 100001),
-        throwsA(SharedRequestProblem.unavailable));
     expect(calls, 0);
   });
 
