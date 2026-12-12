@@ -1,3 +1,4 @@
+import '../../../../shared/widgets/guia_ally_badge.dart';
 import '../widgets/request_share_sheet.dart';
 import '../widgets/offer_updated_notice.dart';
 import '../widgets/quoted_request_comparison.dart';
@@ -823,7 +824,9 @@ class _RequestSummaryCardState extends ConsumerState<_RequestSummaryCard> {
         LayoutBuilder(
           builder: (context, constraints) {
             final baseHeight = (constraints.maxWidth * 0.9).clamp(340.0, 420.0);
-            final minHeight = baseHeight + (usesLargeText ? 104 : 0);
+            final compactAlly = isStore && thread.isGuiaAlly &&
+                thread.photoUrls.isEmpty && (thread.fotoUrl?.trim().isEmpty ?? true);
+            final minHeight = (compactAlly ? 258.0 : baseHeight) + (usesLargeText ? 104 : 0);
 
             final topInset = MediaQuery.paddingOf(context).top;
 
@@ -882,9 +885,10 @@ class _RequestSummaryCardState extends ConsumerState<_RequestSummaryCard> {
                                         spacing: 8,
                                         runSpacing: 8,
                                         children: [
-                                          _buildHeroBadge(
-                                            label: 'DATOS DE LA SOLICITUD',
-                                          ),
+                                          if (isStore && thread.isGuiaAlly)
+                                            const GuiaAllyBadge()
+                                          else
+                                            _buildHeroBadge(label: 'DATOS DE LA SOLICITUD'),
                                           if (!thread.isOpen)
                                             _buildHeroBadge(
                                               label: 'CERRADA',

@@ -16,6 +16,7 @@ class ChatThreadModel extends ChatThread {
     super.createdAt,
     super.isOpen,
     super.isShared,
+    super.isGuiaAlly,
     super.clientName,
     super.clientId,
     super.fotoUrl,
@@ -100,6 +101,7 @@ class ChatThreadModel extends ChatThread {
       isShared: json['isShared'] == true,
       isOpen: json['isOpen'] as bool? ??
           (json['requestStatus'] == 'OPEN' || json['status'] == 'OPEN'),
+      isGuiaAlly: json['isGuiaAlly'] == true,
       clientName:
           json['clientName'] as String? ?? json['consumerName'] as String?,
       clientId: json['clientId'] as String?,

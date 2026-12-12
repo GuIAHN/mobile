@@ -10,6 +10,7 @@ import '../../../../../shared/widgets/empty_state.dart';
 import '../../../../../shared/widgets/skeleton_loader.dart';
 import '../../../domain/entities/store_dashboard.dart';
 import '../../providers/reports_provider.dart';
+import 'ally_benefit_card.dart';
 import 'contact_channels_chart.dart';
 
 class ProviderDashboardView extends ConsumerWidget {
@@ -21,15 +22,18 @@ class ProviderDashboardView extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-      child: dashboardAsync.when(
-        data: (dashboard) => dashboard.groups.isEmpty
-            ? const _ProviderDashboardEmptyState()
-            : _ProviderDashboardData(dashboard: dashboard),
-        loading: () => const _ProviderDashboardLoading(),
-        error: (_, __) => _ProviderDashboardError(
-          onRetry: () => ref.invalidate(providerDashboardProvider),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const AllyBenefitCard(),
+        dashboardAsync.when(
+          data: (dashboard) => dashboard.groups.isEmpty
+              ? const _ProviderDashboardEmptyState()
+              : _ProviderDashboardData(dashboard: dashboard),
+          loading: () => const _ProviderDashboardLoading(),
+          error: (_, __) => _ProviderDashboardError(
+            onRetry: () => ref.invalidate(providerDashboardProvider),
+          ),
         ),
-      ),
+      ]),
     );
   }
 }

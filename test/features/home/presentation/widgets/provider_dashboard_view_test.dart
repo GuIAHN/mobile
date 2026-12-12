@@ -1,3 +1,5 @@
+import 'package:guiautomotriz_mobile/features/reports/presentation/providers/ally_benefits_provider.dart';
+import 'package:guiautomotriz_mobile/features/reports/domain/entities/ally_benefits.dart';
 import 'dart:async';
 
 import 'package:fl_chart/fl_chart.dart';
@@ -175,7 +177,11 @@ void main() {
     double textScale = 1,
   }) =>
       ProviderScope(
-        overrides: [providerDashboardProvider.overrideWith(loader)],
+        overrides: [
+          providerDashboardProvider.overrideWith(loader),
+          allyBenefitsProvider.overrideWith((_) async => const CurrentAllyMonth(
+              period: '2026-12', refreshAfter: Duration(days: 10), benefit: null)),
+        ],
         child: MediaQuery(
           data: MediaQueryData(
             size: size,

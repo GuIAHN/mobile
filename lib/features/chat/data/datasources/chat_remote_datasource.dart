@@ -159,6 +159,7 @@ class ChatRemoteDataSource {
       ),
       isOpen: requestStatus == null || requestStatus == 'OPEN',
       soldByAnotherStore: json['soldByAnotherStore'] as bool? ?? false,
+      isGuiaAlly: json['isGuiaAlly'] == true,
       clientName: json['consumerName']?.toString() ?? 'Cliente',
       fotoUrl: json['photoUrl']?.toString(),
       photoUrls: requestPhotoUrls(json),

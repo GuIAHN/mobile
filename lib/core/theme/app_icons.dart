@@ -87,6 +87,7 @@ abstract class AppIcons {
   static const IconData rating = LucideIcons.star;
   static const IconData distance = LucideIcons.navigation;
   static const IconData price = LucideIcons.banknote;
+  static const IconData ally = LucideIcons.award;
   static const IconData verified = LucideIcons.badgeCheck;
   static const IconData reviews = LucideIcons.messageSquareText;
   static const IconData edit = LucideIcons.pencil;

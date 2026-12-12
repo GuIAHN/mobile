@@ -1,3 +1,4 @@
+import '../../../../shared/widgets/guia_ally_badge.dart';
 import '../../../../shared/refresh/app_data_refresh.dart';
 import '../../../../core/theme/offer_status_visuals.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -257,6 +258,7 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
     final semanticLabel = StringBuffer(
       'Solicitud de $buyerName, ${thread.title}',
     );
+    if (thread.isGuiaAlly) semanticLabel.write(', Aliado GUIA');
     if (thread.subcategory != null) {
       semanticLabel.write(', $subcategoryLabel');
     }
@@ -374,6 +376,10 @@ class _ChatThreadCardState extends ConsumerState<ChatThreadCard> {
           const SizedBox(height: CardTokens.blockGap),
 
           // ── Zona 3: contexto del cliente ─────────────────────────────────
+          if (thread.isGuiaAlly) ...[
+            const Align(alignment: Alignment.centerLeft, child: GuiaAllyBadge()),
+            const SizedBox(height: 6),
+          ],
           MetaLine(
             items: [
               MetaItem(buyerName, icon: Icons.person_outline_rounded),
