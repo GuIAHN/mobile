@@ -47,6 +47,7 @@ class AllyBenefitCard extends ConsumerWidget {
           final monthName = _months[int.parse(month.period.substring(5)) - 1];
           return _MonthlyBenefit(
               period: '$monthName de ${month.period.substring(0, 4)}',
+              refreshAfter: month.refreshAfter,
               benefit: benefit);
         });
   }
@@ -54,11 +55,27 @@ class AllyBenefitCard extends ConsumerWidget {
 
 class _MonthlyBenefit extends StatelessWidget {
   final String period;
+  final Duration refreshAfter;
   final AllyBenefit benefit;
-  const _MonthlyBenefit({required this.period, required this.benefit});
+  const _MonthlyBenefit(
+      {required this.period,
+      required this.refreshAfter,
+      required this.benefit});
+
+  static const Color _amberLight = Color(0xFFFFF7E0);
+  static const Color _amberWarm = Color(0xFFFFE4A3);
+  static const Color _amberBorder = Color(0xFFD97706);
+  static const Color _amberSoftBorder = Color(0xFFF3D082);
 
   @override
   Widget build(BuildContext context) {
+    final daysLeft = refreshAfter.isNegative ? 0 : refreshAfter.inDays;
+    final closingLabel =
+        daysLeft <= 1 ? 'Último día del mes' : 'Cierra en $daysLeft días';
+    final motivationCopy = benefit.purchases == 0
+        ? 'Cada compra entregada suma un 3 % directo a tu devolución mensual.'
+        : 'Sigue comprando en GuIA para aumentar tu devolución del mes.';
+
     return Semantics(
         container: true,
         child: Container(
@@ -66,37 +83,79 @@ class _MonthlyBenefit extends StatelessWidget {
             decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
-                border: Border.all(color: AppColors.grey300)),
+                border: Border.all(color: _amberSoftBorder),
+                boxShadow: const [
+                  BoxShadow(
+                      color: Color(0x14D97706),
+                      blurRadius: 12,
+                      offset: Offset(0, 4))
+                ]),
             clipBehavior: Clip.antiAlias,
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ColoredBox(
-                      color: AppColors.primaryMuted,
+                  DecoratedBox(
+                      decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [_amberLight, _amberWarm]),
+                          border: Border(
+                              bottom: BorderSide(color: _amberSoftBorder))),
                       child: Padding(
                           padding: const EdgeInsets.symmetric(
                               horizontal: AppSpacing.lg,
                               vertical: AppSpacing.md),
-                          child: Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: AppSpacing.md,
-                              runSpacing: AppSpacing.xs,
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Text.rich(
-                                    const TextSpan(children: [
-                                      WidgetSpan(
-                                          alignment:
-                                              PlaceholderAlignment.middle,
-                                          child: Icon(AppIcons.ally,
-                                              size: 20,
-                                              color: AppColors.warningInk)),
-                                      TextSpan(text: '  Aliados GUIA')
+                                Wrap(
+                                    alignment: WrapAlignment.spaceBetween,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: AppSpacing.sm,
+                                    runSpacing: AppSpacing.xs,
+                                    children: [
+                                      Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(AppIcons.ally,
+                                                size: AppIconSize.action,
+                                                color: AppColors.warningInk),
+                                            const SizedBox(
+                                                width: AppSpacing.sm),
+                                            Flexible(
+                                                child: Text('Aliados GUIA',
+                                                    style: AppTypography.title
+                                                        .copyWith(
+                                                            color: AppColors
+                                                                .warningInk)))
+                                          ]),
+                                      DecoratedBox(
+                                          decoration: BoxDecoration(
+                                              color: AppColors.warningInk,
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                      AppSpacing.radiusFull),
+                                              border: Border.all(
+                                                  color: _amberBorder)),
+                                          child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: AppSpacing.md,
+                                                      vertical: AppSpacing.xs),
+                                              child: Text('3 % Cashback',
+                                                  style: AppTypography.meta
+                                                      .copyWith(
+                                                          color: AppColors
+                                                              .textOnPrimary,
+                                                          fontWeight:
+                                                              FontWeight.w700))))
                                     ]),
-                                    style: AppTypography.title),
+                                const SizedBox(height: AppSpacing.xs),
                                 Text(period,
                                     style: AppTypography.bodySm
-                                        .copyWith(color: AppColors.grey800)),
+                                        .copyWith(color: AppColors.warningInk)),
                               ]))),
                   Padding(
                       padding: const EdgeInsets.fromLTRB(AppSpacing.xl,
@@ -113,10 +172,49 @@ class _MonthlyBenefit extends StatelessWidget {
                             const SizedBox(height: AppSpacing.sm),
                             Text('3 % de ${_usd(benefit.baseUsd)} en repuestos',
                                 style: AppTypography.body),
-                            const Divider(height: 24),
-                            Text(
-                                '${benefit.purchases} ${benefit.purchases == 1 ? 'compra entregada' : 'compras entregadas'}',
-                                style: AppTypography.bodySm),
+                            const Divider(height: AppSpacing.xl2),
+                            Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: AppSpacing.sm,
+                                runSpacing: AppSpacing.xs,
+                                children: [
+                                  Text(
+                                      '${benefit.purchases} ${benefit.purchases == 1 ? 'compra entregada' : 'compras entregadas'}',
+                                      style: AppTypography.bodySm.copyWith(
+                                          color: AppColors.textPrimary,
+                                          fontWeight: FontWeight.w600)),
+                                  DecoratedBox(
+                                      decoration: BoxDecoration(
+                                          color: _amberLight,
+                                          borderRadius: BorderRadius.circular(
+                                              AppSpacing.radiusFull),
+                                          border: Border.all(
+                                              color: _amberSoftBorder)),
+                                      child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: AppSpacing.sm,
+                                              vertical: AppSpacing.xs),
+                                          child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(AppIcons.time,
+                                                    size: 14,
+                                                    color:
+                                                        AppColors.warningInk),
+                                                const SizedBox(
+                                                    width: AppSpacing.xs),
+                                                Flexible(
+                                                    child: Text(closingLabel,
+                                                        style: AppTypography
+                                                            .meta
+                                                            .copyWith(
+                                                                color: AppColors
+                                                                    .warningInk)))
+                                              ])))
+                                ]),
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(motivationCopy, style: AppTypography.bodySm),
                           ])),
                 ])));
   }
