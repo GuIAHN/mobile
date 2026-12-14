@@ -35,6 +35,8 @@ void main() {
       RealtimeServerEvent.offerUpdated,
       RealtimeServerEvent.reviewCreated,
       RealtimeServerEvent.messageNew,
+      RealtimeServerEvent.supportMessageNew,
+      RealtimeServerEvent.supportThreadRead,
       RealtimeServerEvent.notificationNew,
       RealtimeServerEvent.typingStart,
       RealtimeServerEvent.typingStop,
