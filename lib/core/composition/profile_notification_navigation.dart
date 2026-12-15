@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/enums/user_role.dart';
 import '../router/app_router.dart';
+import '../router/route_names.dart';
+import '../domain/enums/service_type.dart';
+import '../../features/home/presentation/providers/home_providers.dart';
+import '../../features/reports/presentation/providers/ally_benefits_provider.dart';
 import '../session/profile_transport_gate.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/auth/presentation/widgets/profile_switcher.dart';
@@ -65,7 +69,17 @@ class ProfileNotificationNavigation {
       }
       if (type != null) ref.read(refreshOfferNotificationProvider)(type);
       final router = ref.read(appRouterProvider);
-      if (router.routerDelegate.currentConfiguration.uri.toString() !=
+      if (destination == RouteNames.allyInvitation) {
+        // Read the new profile scope after a possible store-to-workshop switch.
+        final context = router.routerDelegate.navigatorKey.currentContext;
+        if (context == null || !context.mounted) return false;
+        final profile = ProviderScope.containerOf(context, listen: false);
+        profile.read(homeTabProvider.notifier).state = MainNavigationTab.home;
+        profile.read(selectedServiceTypeProvider.notifier).state =
+            ServiceType.storeDashboard;
+        profile.invalidate(allyBenefitsProvider);
+        router.go(RouteNames.home);
+      } else if (router.routerDelegate.currentConfiguration.uri.toString() !=
           destination) {
         // Do not await the route lifetime: it may outlive this profile.
         router.push<void>(destination);

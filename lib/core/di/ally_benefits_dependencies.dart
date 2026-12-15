@@ -13,3 +13,8 @@ final getCurrentAllyMonthUseCaseProvider = Provider(
       GetCurrentAllyMonthUseCase(ref.watch(allyBenefitsRepositoryProvider)),
   dependencies: [allyBenefitsRepositoryProvider],
 );
+
+final acceptAllyInvitationProvider = Provider(
+  (ref) => ref.watch(allyBenefitsRepositoryProvider).acceptInvitation,
+  dependencies: [allyBenefitsRepositoryProvider],
+);

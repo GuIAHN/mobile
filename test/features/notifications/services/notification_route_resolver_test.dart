@@ -4,6 +4,15 @@ import 'package:guiautomotriz_mobile/core/router/route_names.dart';
 import 'package:guiautomotriz_mobile/core/notifications/notification_route_resolver.dart';
 
 void main() {
+  test('la invitación de Aliados abre Inicio en el perfil de taller', () {
+    const type = 'guia_ally.invited';
+    const data = {'profile': 'WORKSHOP'};
+    expect(NotificationRouteResolver.resolve(type: type, data: data),
+        RouteNames.allyInvitation);
+    expect(NotificationRouteResolver.requiredProfile(type: type, data: data),
+        UserRole.workshop);
+  });
+
   for (final type in [
     'offer.delivery_marked',
     'offer.delivery_reminder',

@@ -2,11 +2,13 @@ class CurrentAllyMonth {
   final String period;
   final Duration refreshAfter;
   final AllyBenefit? benefit;
+  final AllyInvitation? invitation;
 
   const CurrentAllyMonth(
       {required this.period,
       required this.refreshAfter,
-      required this.benefit});
+      required this.benefit,
+      this.invitation});
 }
 
 class AllyBenefit {
@@ -20,6 +22,16 @@ class AllyBenefit {
       required this.purchases});
 }
 
+class AllyInvitation {
+  final String id;
+  final String termsVersion;
+  final String text;
+
+  const AllyInvitation(
+      {required this.id, required this.termsVersion, required this.text});
+}
+
 abstract class AllyBenefitsRepository {
+  Future<void> acceptInvitation(AllyInvitation invitation);
   Future<CurrentAllyMonth> currentMonth();
 }

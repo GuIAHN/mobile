@@ -6,6 +6,7 @@ import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_typography.dart';
 import '../../../domain/entities/ally_benefits.dart';
 import '../../providers/ally_benefits_provider.dart';
+import 'ally_invitation_card.dart';
 
 const _months = [
   'Enero',
@@ -25,11 +26,15 @@ const _months = [
 String _usd(String decimal) => 'USD ${decimal.replaceFirst('.', ',')}';
 
 class AllyBenefitCard extends ConsumerWidget {
-  const AllyBenefitCard({super.key});
+  const AllyBenefitCard({super.key, this.invitationOnly = false});
+  final bool invitationOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(allyBenefitsProvider);
+    if (invitationOnly && current.asData?.value.invitation == null) {
+      return const SizedBox.shrink();
+    }
     return current.when(
         skipLoadingOnRefresh: false,
         loading: () => const LinearProgressIndicator(
@@ -42,6 +47,10 @@ class AllyBenefitCard extends ConsumerWidget {
             icon: const Icon(AppIcons.retry),
             label: const Text('Reintentar consulta de Aliados GUIA')),
         data: (month) {
+          final invitation = month.invitation;
+          if (invitation != null) {
+            return AllyInvitationCard(invitation: invitation);
+          }
           final benefit = month.benefit;
           if (benefit == null) return const SizedBox.shrink();
           final monthName = _months[int.parse(month.period.substring(5)) - 1];
@@ -149,8 +158,8 @@ class _MonthlyBenefit extends StatelessWidget {
                                                       .copyWith(
                                                           color: AppColors
                                                               .textOnPrimary,
-                                                          fontWeight:
-                                                              FontWeight.w700))))
+                                                          fontWeight: FontWeight
+                                                              .w700))))
                                     ]),
                                 const SizedBox(height: AppSpacing.xs),
                                 Text(period,

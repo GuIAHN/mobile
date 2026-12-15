@@ -9,7 +9,11 @@ import 'package:guiautomotriz_mobile/shared/widgets/guia_ally_badge.dart';
 
 class _Months implements AllyBenefitsRepository {
   final Future<CurrentAllyMonth> Function() load;
-  _Months(this.load);
+  final Future<void> Function(AllyInvitation)? accept;
+  _Months(this.load, {this.accept});
+  @override
+  Future<void> acceptInvitation(AllyInvitation invitation) =>
+      accept!(invitation);
   @override
   Future<CurrentAllyMonth> currentMonth() => load();
 }
@@ -22,15 +26,110 @@ const january = CurrentAllyMonth(
     period: '2027-01',
     refreshAfter: Duration(days: 31),
     benefit: AllyBenefit(baseUsd: '0.00', rewardUsd: '0.00', purchases: 0));
-Widget _app(_Months repository) => ProviderScope(
+Widget _app(_Months repository, {bool invitationOnly = false}) => ProviderScope(
     overrides: [allyBenefitsRepositoryProvider.overrideWithValue(repository)],
-    child: const MaterialApp(
+    child: MaterialApp(
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.7),
+              disableAnimations: true,
+            ),
+            child: child!),
         home: Scaffold(
-            body: MediaQuery(
-                data: MediaQueryData(textScaler: TextScaler.linear(1.7)),
-                child: SingleChildScrollView(child: AllyBenefitCard())))));
+            body: SingleChildScrollView(
+                child: AllyBenefitCard(invitationOnly: invitationOnly)))));
+
+const invited = CurrentAllyMonth(
+    period: '2027-01',
+    refreshAfter: Duration(days: 3),
+    benefit: null,
+    invitation: AllyInvitation(
+        id: 'i1',
+        termsVersion: 'v1',
+        text: 'Contrato de adhesión\nCLÁUSULA PRIMERA'));
 
 void main() {
+  testWidgets('posponer no acepta y un doble toque solo confirma una vez',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 680));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final completer = Completer<void>();
+    var calls = 0;
+    await tester.pumpWidget(_app(_Months(
+        () async => calls == 0 ? invited : january, accept: (invitation) {
+      expect(invitation.termsVersion, 'v1');
+      calls++;
+      return completer.future;
+    })));
+    await tester.pumpAndSettle();
+    expect(find.text('3 % Cashback'), findsNothing);
+    await tester.tap(find.text('Ver términos y unirme'));
+    await tester.pumpAndSettle();
+    expect(find.text('Contrato de adhesión'), findsOneWidget);
+    await tester.tap(find.text('Ahora no'));
+    await tester.pumpAndSettle();
+    expect(calls, 0);
+    await tester.tap(find.text('Ver términos y unirme'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aceptar y unirme'));
+    await tester.tap(find.text('Aceptar y unirme'));
+    await tester.pump();
+    expect(calls, 1);
+    completer.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Ver términos y unirme'), findsNothing);
+    expect(find.text('3 % Cashback'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('al fallar la aceptación se consulta el estado actualizado',
+      (tester) async {
+    var reads = 0;
+    await tester.pumpWidget(_app(_Months(() async {
+      reads++;
+      return invited;
+    }, accept: (_) async => throw Exception('expired'))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver términos y unirme'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aceptar y unirme'));
+    await tester.pumpAndSettle();
+    expect(reads, 2);
+    expect(find.textContaining('No pudimos confirmar'), findsOneWidget);
+    expect(find.text('Ver términos y unirme'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'en Inicio solo se muestra la invitación, incluso al reanudar la lectura',
+      (tester) async {
+    var accepted = false;
+    var reads = 0;
+    await tester.pumpWidget(_app(
+        _Months(() async {
+          reads++;
+          return accepted ? january : invited;
+        }, accept: (_) async {
+          accepted = true;
+        }),
+        invitationOnly: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver términos y unirme'));
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aceptar y unirme'));
+    await tester.pumpAndSettle();
+    expect(reads, 3);
+    expect(accepted, isTrue);
+    expect(find.text('Ver términos y unirme'), findsNothing);
+    expect(find.text('3 % Cashback'), findsNothing);
+    expect(find.textContaining('Ya eres Aliado GUIA'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final width in [320.0, 480.0]) {
     testWidgets('refleja solo el mes vigente con ancho $width', (tester) async {
       await tester.binding.setSurfaceSize(Size(width, 900));

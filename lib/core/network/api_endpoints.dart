@@ -26,6 +26,8 @@ abstract class ApiEndpoints {
   static const String mechanicSpecialties = 'mechanics/me/specialties';
   static const String stores = 'stores';
   static String storeDetail(String id) => 'stores/$id';
+  static String acceptAllyInvitation(String id) =>
+      'guia-allies/me/invitations/$id/accept';
   static const String currentAllyMonth = 'guia-allies/me/current';
   static const String storeSearchRequests = 'stores/me/search-requests';
   static String storeSearchRequestDetail(String requestId) =>

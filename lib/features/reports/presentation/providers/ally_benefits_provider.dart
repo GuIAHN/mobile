@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/ally_benefits_dependencies.dart';
 import '../../../../core/session/session_generation_provider.dart';
+import '../../../../core/services/socket_service.dart';
 import '../../../../shared/refresh/app_data_refresh.dart';
 import '../../domain/entities/ally_benefits.dart';
 
@@ -11,6 +12,11 @@ final allyBenefitsProvider =
   ref.watch(sessionGenerationProvider);
   ref.watch(appDataRefreshProvider
       .select((areas) => areas[AppDataArea.salesMetrics]));
+  final notices =
+      ref.watch(socketServiceProvider).onNotification.listen((event) {
+    if (event['tipo'] == 'guia_ally.invited') ref.invalidateSelf();
+  });
+  ref.onDispose(notices.cancel);
   final getMonth = ref.watch(getCurrentAllyMonthUseCaseProvider);
   final requestAge = WidgetsBinding.instance.samplingClock.stopwatch();
   Timer? rollover;

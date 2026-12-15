@@ -33,6 +33,7 @@ abstract class RouteNames {
 
   // ── Home ──────────────────────────────────────────────────────────────────
   static const String home = '/home';
+  static const String allyInvitation = '$home?aliados=1';
   static const String workshops = '/workshops';
   static const String mechanics = '/mechanics-list';
 

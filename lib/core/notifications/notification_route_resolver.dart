@@ -55,6 +55,7 @@ abstract class NotificationRouteResolver {
     required String type,
     required Map<String, dynamic> data,
   }) {
+    if (type == 'guia_ally.invited') return RouteNames.allyInvitation;
     final explicitRoute =
         _value(data, const ['route', 'deepLink', 'deep_link']);
 

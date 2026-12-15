@@ -31,6 +31,7 @@ import '../../features/home/presentation/widgets/home_section_surface.dart';
 import '../../features/home/presentation/widgets/sections/top_providers_section.dart';
 import '../../features/reports/presentation/widgets/store_dashboard/store_dashboard_view.dart';
 import '../../features/reports/presentation/widgets/provider_dashboard/provider_dashboard_view.dart';
+import '../../features/reports/presentation/widgets/provider_dashboard/ally_benefit_card.dart';
 import '../router/route_names.dart';
 import '../providers/current_user_provider.dart';
 import '../services/location_service.dart';
@@ -239,6 +240,12 @@ class _HomePageState extends ConsumerState<HomePage> {
           child: const CategoryGrid(),
         ),
 
+        if (!isDashboardSelected &&
+            (currentRole.isMechanic || currentRole.isWorkshop))
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            child: AllyBenefitCard(invitationOnly: true),
+          ),
         if (isDashboardSelected && currentRole.isStore)
           // Dashboard para usuarios tipo tienda
           const StoreDashboardView()
