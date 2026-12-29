@@ -6,6 +6,7 @@ class AppointmentContact extends Equatable {
     required this.name,
     required this.email,
     required this.document,
+    this.phone,
   });
 
   final String name;
@@ -14,8 +15,11 @@ class AppointmentContact extends Equatable {
   /// Cédula del mecánico o RIF del taller, si está registrado.
   final String? document;
 
+  /// Número del perfil, con su prefijo y ceros iniciales.
+  final String? phone;
+
   @override
-  List<Object?> get props => [name, email, document];
+  List<Object?> get props => [name, email, document, phone];
 
   @override
   bool get stringify => false;

@@ -22,6 +22,7 @@ Uri _appointmentForm(AppointmentContact contact) => Uri.https(
         if (contact.name.isNotEmpty) 'entry.1000976099': contact.name,
         if (contact.email.isNotEmpty) 'entry.173553093': contact.email,
         if (contact.document != null) 'entry.525113615': contact.document!,
+        if (contact.phone != null) 'entry.1966455391': contact.phone!,
       },
     );
 
@@ -101,6 +102,11 @@ class _AppointmentActionState extends ConsumerState<AppointmentAction> {
       if (contact.name.isNotEmpty) workshop ? 'la razón social' : 'el nombre',
       if (contact.document != null) document,
       if (contact.email.isNotEmpty) 'el correo',
+      if (contact.phone != null) 'el teléfono',
+    ];
+    final missing = [
+      if (contact.document == null) document,
+      if (contact.phone == null) 'el teléfono',
     ];
     final details = fields.length < 2
         ? fields.join()
@@ -115,8 +121,8 @@ class _AppointmentActionState extends ConsumerState<AppointmentAction> {
           [
             if (fields.isNotEmpty)
               'El enlace a Google Forms incluirá $details de tu perfil y puede quedar en el historial del navegador.',
-            if (contact.document == null)
-              'Completa $document en el formulario.',
+            if (missing.isNotEmpty)
+              'Completa ${missing.join(' y ')} en el formulario.',
             'Elige una de las fechas disponibles y revisa tus datos antes de enviar la solicitud.',
           ].join('\n\n'),
           style: AppTypography.body,

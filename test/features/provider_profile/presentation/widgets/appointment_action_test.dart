@@ -35,6 +35,7 @@ void main() {
     name: 'Andrés Díaz',
     email: 'citas+prueba@example.invalid',
     document: 'V-00123456',
+    phone: '04120000000',
   );
   const launcher = MethodChannel('plugins.flutter.io/url_launcher');
   final action = find.text('Quiero agendar una cita para Aliados GuIA');
@@ -96,7 +97,8 @@ void main() {
         ));
     await tester.tap(action);
     await tester.pumpAndSettle();
-    expect(find.textContaining('Completa la cédula'), findsOneWidget);
+    expect(find.textContaining('Completa la cédula y el teléfono'),
+        findsOneWidget);
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
     expect(launches, isEmpty);
@@ -106,6 +108,7 @@ void main() {
     await tester.pumpAndSettle();
     final link = Uri.parse(launches.single.arguments['url'] as String);
     expect(link.queryParameters.containsKey('entry.525113615'), isFalse);
+    expect(link.queryParameters.containsKey('entry.1966455391'), isFalse);
   });
 
   testWidgets('ignores duplicate taps and responses from a previous session',
@@ -164,7 +167,9 @@ void main() {
           ? const AppointmentContact(
               name: 'Taller & Cía. #4',
               email: 'taller+uno@example.invalid',
-              document: 'J-012345678')
+              document: 'J-012345678',
+              phone: '+58 212-0000000',
+            )
           : contact;
       await render(tester, user,
           width: workshop ? 320 : 430, scale: workshop ? 2 : 1);
@@ -178,6 +183,7 @@ void main() {
       expect(find.text('Cita para Aliados GuIA'), findsOneWidget);
       expect(find.textContaining(workshop ? 'el RIF' : 'la cédula'),
           findsOneWidget);
+      expect(find.textContaining('el correo y el teléfono'), findsOneWidget);
       expect(launches, isEmpty);
       await capture(tester, surface, 'cita-${user.role.value}');
       await tester.tap(confirm);
@@ -196,6 +202,7 @@ void main() {
         'entry.1000976099': data.name,
         'entry.173553093': data.email,
         'entry.525113615': data.document,
+        'entry.1966455391': data.phone,
       });
     });
   }

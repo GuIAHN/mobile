@@ -64,14 +64,17 @@ void main() {
         'user': {'id': user.id, 'userType': user.role.value},
         'name': ' Pruebas & Cía. ',
         'email': 'citas+pruebas@example.invalid',
+        'phone': isWorkshop ? ' 02120000001 ' : ' 04120000002 ',
         'identification': {'prefix': prefix, 'number': '001234567'},
       });
-      final result = await getContact(user);
+      final result = await getContact(user.copyWith(phone: '04240000003'));
       final contact = result.getOrElse(() => fail('Expected a contact'));
       expect(contact.name, 'Pruebas & Cía.');
       expect(contact.email, 'citas+pruebas@example.invalid');
+      expect(contact.phone, isWorkshop ? '02120000001' : '04120000002');
       expect(contact.document, '$prefix-001234567');
       expect(contact.toString(), isNot(contains('001234567')));
+      expect(contact.toString(), isNot(contains(contact.phone!)));
     }
     final options = verify(() => client.get<Map<String, dynamic>>(
           'mechanics/me',
@@ -83,6 +86,27 @@ void main() {
       expect(option.extra?[LoggingInterceptor.sensitiveRequest], true);
     }
     verifyNoMoreInteractions(client);
+  });
+
+  test('keeps the prefix and only falls back when phone is absent', () async {
+    final user = mechanic.copyWith(phone: '04220000004');
+    respond({'phone': ' +58 414-0000005 '});
+    final fresh = await getContact(user);
+    expect(fresh.getOrElse(() => fail('Expected a contact')).phone,
+        '+58 414-0000005');
+    respond({});
+    final fallback = await getContact(user);
+    expect(
+        fallback.getOrElse(() => fail('Expected a contact')).phone, user.phone);
+  });
+
+  test('omits cleared or malformed phones without reusing a stale value',
+      () async {
+    for (final phone in [null, '  ', 4120000001, 'not a phone']) {
+      respond({'phone': phone});
+      final result = await getContact(mechanic.copyWith(phone: '04120000001'));
+      expect(result.getOrElse(() => fail('Expected a contact')).phone, isNull);
+    }
   });
 
   test('never uses a RIF as a cédula and allows missing documents', () async {
@@ -97,6 +121,7 @@ void main() {
       expect(contact.name, mechanic.name);
       expect(contact.email, mechanic.email);
       expect(contact.document, isNull);
+      expect(contact.phone, isNull);
     }
   });
 

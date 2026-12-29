@@ -7,6 +7,7 @@ class AppointmentContactModel extends AppointmentContact {
     required super.name,
     required super.email,
     required super.document,
+    super.phone,
   });
 
   factory AppointmentContactModel.fromJson(
@@ -31,11 +32,21 @@ class AppointmentContactModel extends AppointmentContact {
       return fallback.trim();
     }
 
+    // Un null explícito indica que ya no hay teléfono en el perfil.
+    final phone = json.containsKey('phone') ? json['phone'] : user.phone;
     return AppointmentContactModel(
       name: field('name', user.name),
       email: field('email', user.email),
       document: _document(json['identification'], user.role.isWorkshop),
+      phone: _phone(phone),
     );
+  }
+
+  static String? _phone(Object? value) {
+    if (value is! String) return null;
+    final number = value.trim();
+    if (!RegExp(r'^\+?[0-9][0-9 ()-]*$').hasMatch(number)) return null;
+    return number;
   }
 
   static String? _document(Object? identification, bool isWorkshop) {
