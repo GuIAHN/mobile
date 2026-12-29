@@ -17,6 +17,8 @@ import '../../shared/widgets/pressable_scale.dart';
 import '../../shared/widgets/provider_detail_widgets.dart' show ContactActions;
 import '../../shared/widgets/staggered_entrance.dart';
 import '../../shared/layout/bottom_navigation_insets.dart';
+import '../../features/provider_profile/domain/usecases/get_appointment_contact_usecase.dart';
+import '../../features/provider_profile/presentation/widgets/appointment_action.dart';
 import '../../features/provider_profile/presentation/widgets/provider_location_card.dart';
 import '../../features/provider_profile/presentation/widgets/provider_specialties_card.dart';
 import '../../features/provider_profile/presentation/widgets/store_catalog_card.dart';
@@ -83,6 +85,8 @@ class ProfileTab extends ConsumerWidget {
             pendingReviewCount: pendingReviewCount,
           ),
       ],
+      if (GetAppointmentContactUseCase.isEligible(user))
+        AppointmentAction(user: user),
       const _SupportContact(),
       if (!isPendingDeletion && user.approved) ...[
         if (user.role.isStore && user.accountStatus == AccountStatus.active)

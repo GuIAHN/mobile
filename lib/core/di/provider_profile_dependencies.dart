@@ -5,6 +5,7 @@ import '../session/session_generation_provider.dart';
 import '../../features/provider_profile/data/datasources/provider_profile_remote_datasource.dart';
 import '../../features/provider_profile/data/repositories/provider_profile_repository_impl.dart';
 import '../../features/provider_profile/domain/repositories/provider_profile_repository.dart';
+import '../../features/provider_profile/domain/usecases/get_appointment_contact_usecase.dart';
 import '../../features/provider_profile/domain/usecases/get_provider_specialties_usecase.dart';
 import '../../features/provider_profile/domain/usecases/get_store_catalog_usecase.dart';
 import '../../features/provider_profile/domain/usecases/update_provider_specialties_usecase.dart';
@@ -27,6 +28,17 @@ final providerProfileRepositoryProvider = Provider<ProviderProfileRepository>(
       providerProfileRemoteDataSourceProvider,
       sessionGenerationProvider
     ]);
+
+final getAppointmentContactUseCaseProvider =
+    Provider<GetAppointmentContactUseCase>((ref) {
+  return GetAppointmentContactUseCase(
+    ref.watch(providerProfileRepositoryProvider),
+  );
+}, dependencies: [
+  profileGenerationProvider,
+  providerProfileRepositoryProvider,
+  sessionGenerationProvider
+]);
 
 final getProviderSpecialtiesUseCaseProvider =
     Provider<GetProviderSpecialtiesUseCase>((ref) {

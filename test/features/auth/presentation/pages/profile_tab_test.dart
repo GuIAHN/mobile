@@ -734,6 +734,11 @@ void main() {
             : findsNothing,
         reason: 'El rol ${role.name} no debe configurar un punto comercial.',
       );
+      expect(
+        find.text('Quiero agendar una cita para Aliados GuIA'),
+        role.isMechanic || role.isWorkshop ? findsOneWidget : findsNothing,
+        reason: 'Solo los mecánicos y talleres pueden agendar una cita.',
+      );
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
@@ -834,6 +839,48 @@ void main() {
       expect(find.text('Soporte por WhatsApp'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     }
+  });
+
+  group('Professional appointments from the profile', () {
+    setUpAll(loadQaFonts);
+
+    testWidgets('places the appointment above support in the active profile',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      const user = User(
+        id: 'demo',
+        name: 'Andrés Díaz',
+        email: 'demo@example.invalid',
+        role: UserRole.mechanic,
+      );
+      final key = GlobalKey();
+      await tester.pumpWidget(RepaintBoundary(
+        key: key,
+        child: ProviderScope(
+          overrides: [
+            authProvider.overrideWith((ref) => _TestAuthNotifier(user)),
+            providerSpecialtiesProvider.overrideWith((ref) async => const []),
+          ],
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(),
+            home: const Scaffold(body: ProfileTab()),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final appointment = find.byKey(const Key('profile-appointment'));
+      final support = find.widgetWithText(ListTile, 'Soporte por WhatsApp');
+      await Scrollable.ensureVisible(tester.element(support),
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      await tester.pumpAndSettle();
+      expect(tester.getBottomLeft(appointment).dy,
+          lessThan(tester.getTopLeft(support).dy));
+      expect(appointment.hitTestable(), findsOneWidget);
+      await capture(tester, key, 'perfil-cita');
+    });
   });
 
   group('WhatsApp support from the profile', () {

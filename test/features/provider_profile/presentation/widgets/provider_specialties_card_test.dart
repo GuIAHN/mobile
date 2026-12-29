@@ -4,11 +4,13 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:guiautomotriz_mobile/core/domain/entities/user.dart';
 import 'package:guiautomotriz_mobile/core/error/failures.dart';
 import 'package:guiautomotriz_mobile/core/theme/app_icons.dart';
 import 'package:guiautomotriz_mobile/shared/catalog/domain/entities/specialty.dart';
 import 'package:guiautomotriz_mobile/shared/catalog/presentation/providers/catalog_providers.dart';
 import 'package:guiautomotriz_mobile/features/provider_profile/domain/entities/store_catalog.dart';
+import 'package:guiautomotriz_mobile/features/provider_profile/domain/entities/appointment_contact.dart';
 import 'package:guiautomotriz_mobile/features/provider_profile/domain/repositories/provider_profile_repository.dart';
 import 'package:guiautomotriz_mobile/features/provider_profile/domain/usecases/get_provider_specialties_usecase.dart';
 import 'package:guiautomotriz_mobile/features/provider_profile/domain/usecases/update_provider_specialties_usecase.dart';
@@ -20,6 +22,10 @@ class _FakeProviderProfileRepository implements ProviderProfileRepository {
   List<String>? updatedIds;
   Failure? updateFailure;
   int getCalls = 0;
+
+  @override
+  Future<Either<Failure, AppointmentContact>> getAppointmentContact(User user) =>
+      throw StateError('Specialties must not load appointment details');
 
   @override
   Future<Either<Failure, List<Specialty>>> getOwnSpecialties() async {

@@ -1,13 +1,31 @@
+import 'package:dio/dio.dart' show Options;
+
+import '../../../../core/domain/entities/user.dart';
 import '../../../../core/error/exceptions.dart';
 import '../../../../core/network/api_endpoints.dart';
 import '../../../../core/network/dio_client.dart';
+import '../../../../core/network/interceptors/logging_interceptor.dart';
 import '../../../../core/data/models/specialty_model.dart';
+import '../models/appointment_contact_model.dart';
 import '../models/store_catalog_model.dart';
 
 class ProviderProfileRemoteDataSource {
   final DioClient _client;
 
   const ProviderProfileRemoteDataSource(this._client);
+
+  Future<AppointmentContactModel> getAppointmentContact(User user) async {
+    final response = await _client.get<Map<String, dynamic>>(
+      ApiEndpoints.mechanicProfile,
+      options: Options(extra: {
+        LoggingInterceptor.sensitiveRequest: true,
+        LoggingInterceptor.sensitiveResponse: true,
+      }),
+    );
+    final data = response.data;
+    if (data == null) throw const ParseException();
+    return AppointmentContactModel.fromJson(data, user);
+  }
 
   Future<List<SpecialtyModel>> getOwnSpecialties() async {
     final response = await _client.get<List<dynamic>>(
